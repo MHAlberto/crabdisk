@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Docs &amp; FAQ — CrabSpace</title>
+  <meta name="description" content="CrabSpace quick start guide, native keyboard shortcuts, frequently asked questions, and contributor information." />
+  <link rel="icon" type="image/png" href="assets/crabspace-logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="28" height="28" />
+        <span>CrabSpace</span>
+        <span class="brand-tag">v0.1.0</span>
+      </a>
+      <nav id="nav-links" class="nav-links" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="features.html">Features</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="download.html">Download</a>
+        <a href="docs.html" class="active">Docs &amp; FAQ</a>
+        <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="btn-ghost" type="button" aria-label="Toggle theme">Light Mode</button>
+        <button id="menu-toggle" class="btn-ghost menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-header">
+      <div class="container">
+        <div class="eyebrow">Documentation</div>
+        <h1>Quick Start, Shortcuts &amp; FAQ</h1>
+        <p>
+          Get productive with CrabSpace in under two minutes — learn how to inspect categories, navigate with keyboard
+          shortcuts, and clean space with full confidence.
+        </p>
+      </div>
+    </section>
+
+    <section class="section container">
+      <h2>Quick Start Workflow</h2>
+      <div class="grid-3">
+        <article class="panel">
+          <div class="panel-meta"><span class="tag tag-coral">Step 1</span></div>
+          <h3>Pick a Volume or Folder</h3>
+          <p>Select any drive from the topbar volume selector or click <strong>Scan Folder...</strong> in Overview or Disks to analyze a specific directory.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">Step 2</span></div>
+          <h3>Drill Down Visually</h3>
+          <p>Click any segment in the category bar (including <em>Other</em>) to inspect top extensions and files, or open <strong>Explorer</strong> to zoom through the Squarified Treemap.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><span class="tag tag-green">Step 3</span></div>
+          <h3>Reclaim Safely</h3>
+          <p>Review Low-Risk caches and developer artifacts in <strong>Cleanup</strong>, preview the exact byte total, and move selected items to your system Trash.</p>
+        </article>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section class="section container">
+      <h2>Keyboard Shortcuts</h2>
+      <p class="section-sub">Navigate across views and control scans without lifting your hands from the keyboard.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Shortcut</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>1</kbd> .. <kbd>Ctrl</kbd> + <kbd>9</kbd></td><td>Switch directly to Overview, Disks, Explorer, History, Applications, Development, Duplicates, Cleanup, or Settings</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd></td><td>Collapse or expand the left navigation sidebar</td></tr>
+            <tr><td><kbd>F5</kbd> or <kbd>Ctrl</kbd> + <kbd>R</kbd></td><td>Re-analyze the currently selected volume</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Cancel an active scan, duplicate search, or cleanup batch</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section class="section container">
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Why does CrabSpace show "Unaccounted" space?</summary>
+          <p>
+            Operating systems reserve space for protected system folders, volume shadow copies (VSS / Time Machine
+            snapshots), hibernation/page files, and filesystem metadata that a non-elevated scan cannot read. Instead of
+            hiding that gap, CrabSpace reports the exact difference between OS-reported used bytes and scanned bytes.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Does Cleanup permanently delete my files?</summary>
+          <p>
+            No. Moving items to your operating system's Recycle Bin / Trash is the default mode. Permanent deletion is
+            locked off by default and must be explicitly unlocked in Settings and confirmed again in the Cleanup preview.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Will CrabSpace ever delete personal documents, .git repositories, or SSH keys?</summary>
+          <p>
+            Never. Pure-function safety guards classify OS roots, <code>.git</code>, <code>.ssh</code>,
+            <code>.gnupg</code>, <code>.aws</code>, <code>.env</code>, private keys, and password databases as
+            <strong>Protected</strong>, blocking them from selection and execution. File age alone never marks a file
+            as junk.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How does duplicate detection handle hard links?</summary>
+          <p>
+            On Unix/macOS platforms that expose <code>(device, inode)</code> pairs, CrabSpace identifies hard-linked
+            peers so they are never double-counted or mistaken for independent copies. In every duplicate group, at
+            least one copy (oldest by default) is always preserved.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Where is my historical SQLite database stored, and can I delete it?</summary>
+          <p>
+            CrabSpace stores its configuration and SQLite database strictly in your local OS app-data directory. You can
+            configure retention limits or wipe the entire local history in one click from <strong>Settings</strong>.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can I export a storage report?</summary>
+          <p>
+            Yes. Click <strong>Export Report...</strong> in Overview to save a clean, human-readable Markdown summary of
+            your volume's capacity, category breakdown, largest folders, and cleanup potential.
+          </p>
+        </details>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="cta-box">
+        <h2>Want to contribute to CrabSpace?</h2>
+        <p>
+          Bug reports, platform testing, benchmarks, and pull requests are welcome. Read our contributor guide to get
+          started.
+        </p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing Guide</a>
+          <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/issues" target="_blank" rel="noopener">Open an Issue</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="index.html" style="margin-bottom: 10px;">
+            <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="24" height="24" />
+            <span>CrabSpace</span>
+          </a>
+          <p style="font-size: 13px; color: var(--muted); margin: 0;">
+            Native, local-first storage intelligence written in pure Rust.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Pages</h4>
+          <a href="index.html">Overview</a>
+          <a href="features.html">Features</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="download.html">Download</a>
+          <a href="docs.html">Docs &amp; FAQ</a>
+        </div>
+        <div class="footer-col">
+          <h4>Downloads (v0.1.0)</h4>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">Windows (.exe)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.zip">Windows (.zip)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-linux-x86_64.tar.gz">Linux (x64)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-arm64.tar.gz">macOS (Apple Silicon)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-x86_64.tar.gz">macOS (Intel)</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub Repository</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases" target="_blank" rel="noopener">All Releases</a>
+          <a href="https://github.com/MHAlberto/crabdisk/issues" target="_blank" rel="noopener">Report an Issue</a>
+          <a href="https://github.com/MHAlberto/crabdisk/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>CrabSpace — MIT License · Built by <a href="https://github.com/MHAlberto" target="_blank" rel="noopener">MHAlberto</a> &amp; Contributors.</span>
+        <span>Zero telemetry · Works 100% offline</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>

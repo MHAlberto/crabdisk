@@ -4,119 +4,258 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CrabSpace — Native Storage Intelligence</title>
-  <meta name="description" content="Native, local-first Rust desktop storage intelligence: analyze disks, track historical growth, inspect categories, detect 12+ dev ecosystems, find BLAKE3 duplicates, and clean junk safely." />
+  <meta name="description" content="Native, local-first Rust desktop storage intelligence: analyze disks, track historical growth in SQLite, inspect categories, detect 12+ dev ecosystems, find BLAKE3 duplicates, and clean junk safely." />
   <link rel="icon" type="image/png" href="assets/crabspace-logo.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="container nav-inner">
-      <a class="brand" href="#">
+      <a class="brand" href="index.html">
         <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="28" height="28" />
         <span>CrabSpace</span>
+        <span class="brand-tag">v0.1.0</span>
       </a>
-      <nav class="nav-links">
-        <a href="#features">Features</a>
-        <a href="#architecture">Architecture</a>
-        <a href="#download">Download</a>
+      <nav id="nav-links" class="nav-links" aria-label="Primary">
+        <a href="index.html" class="active">Overview</a>
+        <a href="features.html">Features</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="download.html">Download</a>
+        <a href="docs.html">Docs &amp; FAQ</a>
         <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub</a>
-        <button id="theme-toggle" class="btn-ghost" type="button" aria-label="Toggle theme">Theme</button>
       </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="btn-ghost" type="button" aria-label="Toggle theme">Light Mode</button>
+        <button id="menu-toggle" class="btn-ghost menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
     </div>
   </header>
 
   <main>
     <section class="hero container">
-      <div class="hero-badge">100% Native Rust · Local-First · Zero Telemetry</div>
+      <div class="hero-badge">100% Native Rust · Local-First · Zero Telemetry · MIT License</div>
       <h1>Understand your storage.<br />Reclaim what you don't need.</h1>
       <p class="hero-sub">
-        CrabSpace is a fast, lightweight desktop storage intelligence app built in Rust and egui.
-        Inspect where every gigabyte goes, track disk growth over time in SQLite, find exact BLAKE3 duplicates,
-        and move junk safely to your system Trash.
+        CrabSpace is a native desktop storage intelligence application built in pure Rust and <code>egui</code>.
+        See where every gigabyte goes, track disk growth historically in embedded SQLite, inspect what hides inside
+        <em>Other</em>, find exact BLAKE3 duplicates, and move junk safely to your system Trash.
       </p>
       <div class="hero-actions">
-        <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/latest" target="_blank" rel="noopener">
-          Download Latest Release
+        <a id="auto-download-btn" class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">
+          Download for Windows (.exe)
         </a>
-        <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">
-          View Source on GitHub
-        </a>
+        <a class="btn-secondary" href="download.html">All Platforms &amp; SHA-256</a>
+        <a class="btn-secondary" href="features.html">Explore Features</a>
       </div>
+      <p id="auto-download-hint" class="os-hint">Standalone Windows x86_64 executable (11.3 MB) — no installer required.</p>
 
       <div class="showcase-wrap">
         <img src="assets/crabspace-showcase.png" alt="CrabSpace Desktop Interface Showcase" class="showcase-img" />
       </div>
+
+      <div class="metrics-strip tabular">
+        <div class="metric-cell">
+          <div class="metric-val">0%</div>
+          <div class="metric-lbl">Telemetry or Cloud Calls</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-val">9 Crates</div>
+          <div class="metric-lbl">Modular Rust Workspace</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-val">12+</div>
+          <div class="metric-lbl">Dev Ecosystems Detected</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-val">60 FPS</div>
+          <div class="metric-lbl">Decoupled Worker UI</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-val">5-Phase</div>
+          <div class="metric-lbl">BLAKE3 Duplicate Engine</div>
+        </div>
+      </div>
     </section>
 
-    <section id="features" class="section container">
-      <h2>Engineered for speed, accuracy, and safety</h2>
-      <div class="grid-3">
-        <article class="feature">
-          <h3>Visual Storage Intelligence</h3>
-          <p>Mutually exclusive category bar, interactive Category Inspector (see what lives inside <em>Other</em>), Storage Temperature folder heatmap, and smooth File Size &amp; Age curves.</p>
+    <hr class="divider" />
+
+    <section class="section container">
+      <h2>Not just a temp-file cleaner — full storage intelligence</h2>
+      <p class="section-sub">
+        Most disk utilities either dump a flat treemap with no context or blindly delete caches. CrabSpace combines
+        exact measurement, historical snapshots, developer awareness, and transparent Trash-first cleanup.
+      </p>
+      <div class="grid-2">
+        <article class="panel">
+          <div class="panel-meta">
+            <span class="tag tag-coral">Visual Analytics</span>
+            <span class="tabular">Overview + Category Inspector</span>
+          </div>
+          <h3>See what lives inside every category</h3>
+          <p>
+            Mutually exclusive category breakdown, live RAM &amp; Swap strip, Storage Temperature folder heatmap,
+            smooth File Size &amp; Modification Age curves, and an interactive Category Inspector that explains what is
+            inside <em>Other</em> with safe-to-trash advice.
+          </p>
+          <a class="link-arrow" href="features.html#interactive-demo">Try interactive category demo &rarr;</a>
         </article>
-        <article class="feature">
-          <h3>Explorer &amp; Squarified Treemap</h3>
-          <p>Virtualized Tree View with clickable sort headers alongside a pure-Rust Squarified Treemap with instant zoom and breadcrumb navigation.</p>
+
+        <article class="panel">
+          <div class="panel-meta">
+            <span class="tag">Historical Engine</span>
+            <span class="tabular">SQLite WAL + Pure-Rust Stats</span>
+          </div>
+          <h3>Track how your disks evolve over time</h3>
+          <p>
+            Every scan records a compact snapshot in embedded SQLite. Compare any two snapshots to see exactly which
+            folders grew, compute 7d/30d moving averages, detect storage spikes, and view caveat-aware capacity projections.
+          </p>
+          <a class="link-arrow" href="features.html#views">Explore all 9 views &rarr;</a>
         </article>
-        <article class="feature">
-          <h3>Historical Snapshots &amp; Stats</h3>
-          <p>Embedded SQLite snapshots (WAL mode), snapshot diffs, 7d/30d moving averages, linear regression, anomaly spikes, and caveat-aware capacity projections.</p>
+
+        <article class="panel">
+          <div class="panel-meta">
+            <span class="tag">Developer Aware</span>
+            <span class="tabular">Rust · JS/TS · Python · Go · .NET · Docker</span>
+          </div>
+          <h3>Built for engineers with huge build folders</h3>
+          <p>
+            Detects <code>target/</code>, <code>node_modules/</code>, <code>.venv</code>, Gradle, Maven, Flutter, CMake,
+            Unity/Unreal, global package caches, and Docker CLI usage — separating regenerable artifacts from source code.
+          </p>
+          <a class="link-arrow" href="features.html#dev-ecosystems">See all 12+ ecosystems &rarr;</a>
         </article>
-        <article class="feature">
-          <h3>12+ Developer Ecosystems</h3>
-          <p>Automatically detects Rust, JS/TS, Python, Go, C#/.NET, Maven, Gradle, Flutter, PHP, Ruby, Swift, CMake, Unity/Unreal, global caches, and Docker CLI usage.</p>
-        </article>
-        <article class="feature">
-          <h3>5-Phase BLAKE3 Duplicates</h3>
-          <p>Exact size grouping, singleton filter, partial hash, parallel full BLAKE3 hash, and byte-for-byte verification with hard-link awareness and oldest-copy protection.</p>
-        </article>
-        <article class="feature">
-          <h3>Safe Batched Cleanup</h3>
-          <p>Hierarchical deduplication, protected-path guards, live progress with cancel, and batched system Trash execution by default — never deletes personal files or OS roots.</p>
+
+        <article class="panel">
+          <div class="panel-meta">
+            <span class="tag tag-green">Safety First</span>
+            <span class="tabular">10-Step Cleanup Pipeline</span>
+          </div>
+          <h3>Zero surprises when reclaiming gigabytes</h3>
+          <p>
+            Hierarchical deduplication prevents double-counting, protected guards block OS roots, <code>.git</code>,
+            <code>.ssh</code>, and <code>.env</code>, and every target is re-validated before moving to the system Trash
+            in fast batches with live progress and instant cancel.
+          </p>
+          <a class="link-arrow" href="architecture.html#safety">Read the safety architecture &rarr;</a>
         </article>
       </div>
     </section>
 
-    <section id="architecture" class="section container">
-      <h2>Modular 9-Crate Rust Workspace</h2>
-      <p class="section-sub">Pure Rust with <code>unsafe_code = "forbid"</code>, zero Electron/WebView overhead, and decoupled background workers so the UI stays at 60 FPS.</p>
-      <div class="arch-grid">
-        <div class="arch-item"><code>craft-core</code><span>Domain models, zero-alloc classifier, TOML config</span></div>
-        <div class="arch-item"><code>craft-scanner</code><span>Parallel PortableScanner, dev detector, BLAKE3 duplicates</span></div>
-        <div class="arch-item"><code>craft-storage</code><span>Embedded SQLite (WAL), migrations, compact startup cache</span></div>
-        <div class="arch-item"><code>craft-history</code><span>Snapshots, retention policies, snapshot-to-snapshot diffs</span></div>
-        <div class="arch-item"><code>craft-stats</code><span>Pure-Rust growth stats, moving averages, regression, anomalies</span></div>
-        <div class="arch-item"><code>craft-cleanup</code><span>10-step safety pipeline, Trash batching, audit log</span></div>
-        <div class="arch-item"><code>craft-platform</code><span>OS volumes, live RAM, installed apps, Docker CLI</span></div>
-        <div class="arch-item"><code>craft-ui</code><span>Flat design tokens, Painter charts, Treemap, virtualized views</span></div>
-        <div class="arch-item"><code>craft-app</code><span>Native binary (crabspace.exe), decoupled workers, eframe runtime</span></div>
+    <hr class="divider" />
+
+    <section class="section container">
+      <h2>How CrabSpace compares</h2>
+      <p class="section-sub">Engineered to feel like a crisp native desktop tool rather than a web wrapper.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>CrabSpace</th>
+              <th>Electron Disk Tools</th>
+              <th>Basic Temp Cleaners</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Runtime &amp; Footprint</td>
+              <td><strong>Native Rust + egui (~11 MB binary)</strong></td>
+              <td class="muted">Bundled Chromium (150+ MB)</td>
+              <td class="muted">Varies</td>
+            </tr>
+            <tr>
+              <td>Historical Snapshots &amp; Diffs</td>
+              <td><strong>Embedded SQLite WAL + stats engine</strong></td>
+              <td class="muted">Rarely included</td>
+              <td class="muted">None</td>
+            </tr>
+            <tr>
+              <td>Developer Artifact Detection</td>
+              <td><strong>12+ languages + Docker CLI</strong></td>
+              <td class="muted">Limited</td>
+              <td class="muted">Generic caches only</td>
+            </tr>
+            <tr>
+              <td>Duplicate Verification</td>
+              <td><strong>5-phase BLAKE3 + byte-for-byte + hard links</strong></td>
+              <td class="muted">Name/size or partial hash</td>
+              <td class="muted">Not included</td>
+            </tr>
+            <tr>
+              <td>Transparency on Unaccounted Space</td>
+              <td><strong>Explicit OS-vs-scanned delta</strong></td>
+              <td class="muted">Often hidden</td>
+              <td class="muted">Not measured</td>
+            </tr>
+            <tr>
+              <td>Privacy &amp; Telemetry</td>
+              <td><strong>100% offline, zero telemetry</strong></td>
+              <td class="muted">Analytics / auto-updaters</td>
+              <td class="muted">Ads / upsells common</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section id="download" class="section container cta-box">
-      <h2>Build from source or grab a native binary</h2>
-      <pre><code>git clone https://github.com/MHAlberto/crabdisk.git
-cd crabdisk
-cargo run --release</code></pre>
-      <div class="hero-actions">
-        <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases" target="_blank" rel="noopener">
-          Browse Releases (Windows / Linux / macOS)
-        </a>
+    <section class="container">
+      <div class="cta-box">
+        <h2>Ready to inspect your disks?</h2>
+        <p>
+          Download a standalone native binary for Windows, Linux, or macOS — or build directly from source in seconds.
+        </p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="download.html">Go to Downloads</a>
+          <a class="btn-secondary" href="docs.html">Read Quick Start &amp; Shortcuts</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer container">
-    <p>CrabSpace — MIT License · Built by <a href="https://github.com/MHAlberto" target="_blank" rel="noopener">MHAlberto</a> &amp; Contributors.</p>
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="index.html" style="margin-bottom: 10px;">
+            <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="24" height="24" />
+            <span>CrabSpace</span>
+          </a>
+          <p style="font-size: 13px; color: var(--muted); margin: 0;">
+            Native, local-first storage intelligence written in pure Rust. Understand your storage and reclaim space safely.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Pages</h4>
+          <a href="index.html">Overview</a>
+          <a href="features.html">Features</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="download.html">Download</a>
+          <a href="docs.html">Docs &amp; FAQ</a>
+        </div>
+        <div class="footer-col">
+          <h4>Downloads (v0.1.0)</h4>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">Windows (.exe)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.zip">Windows (.zip)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-linux-x86_64.tar.gz">Linux (x64)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-arm64.tar.gz">macOS (Apple Silicon)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-x86_64.tar.gz">macOS (Intel)</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub Repository</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases" target="_blank" rel="noopener">All Releases</a>
+          <a href="https://github.com/MHAlberto/crabdisk/issues" target="_blank" rel="noopener">Report an Issue</a>
+          <a href="https://github.com/MHAlberto/crabdisk/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>CrabSpace — MIT License · Built by <a href="https://github.com/MHAlberto" target="_blank" rel="noopener">MHAlberto</a> &amp; Contributors.</span>
+        <span>Zero telemetry · Works 100% offline</span>
+      </div>
+    </div>
   </footer>
 
-  <script>
-    const btn = document.getElementById("theme-toggle");
-    btn.addEventListener("click", () => {
-      const root = document.documentElement;
-      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    });
-  </script>
+  <script src="site.js"></script>
 </body>
 </html>

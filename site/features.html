@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Features — CrabSpace</title>
+  <meta name="description" content="Explore CrabSpace's 9 desktop views, interactive Category Inspector, Squarified Treemap, SQLite history engine, 12+ developer ecosystems, BLAKE3 duplicates, and 10-step safe cleanup." />
+  <link rel="icon" type="image/png" href="assets/crabspace-logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="28" height="28" />
+        <span>CrabSpace</span>
+        <span class="brand-tag">v0.1.0</span>
+      </a>
+      <nav id="nav-links" class="nav-links" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="features.html" class="active">Features</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="download.html">Download</a>
+        <a href="docs.html">Docs &amp; FAQ</a>
+        <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="btn-ghost" type="button" aria-label="Toggle theme">Light Mode</button>
+        <button id="menu-toggle" class="btn-ghost menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-header">
+      <div class="container">
+        <div class="eyebrow">Capabilities</div>
+        <h1>Every tool you need to understand and reclaim disk space</h1>
+        <p>
+          CrabSpace organizes storage intelligence into nine focused desktop views — all powered by a single fast
+          parallel scan and backed by embedded SQLite history.
+        </p>
+      </div>
+    </section>
+
+    <section id="interactive-demo" class="section container">
+      <h2>Interactive Category Inspector Preview</h2>
+      <p class="section-sub">
+        Click any segment or category pill below to preview how CrabSpace breaks down mutually exclusive categories —
+        including drilling into <strong>Other</strong> to separate safe-to-trash files from critical disk images.
+      </p>
+
+      <div id="storage-demo" class="demo-box">
+        <div class="demo-header">
+          <strong>Sample Volume — 512 GB NVMe (397.0 GB used · 115.0 GB free)</strong>
+          <span class="tabular" style="font-size: 13px; color: var(--muted);">Click a segment to inspect</span>
+        </div>
+        <div class="storage-bar" role="group" aria-label="Storage categories"></div>
+        <div class="demo-legend"></div>
+        <div class="demo-inspector">
+          <div>
+            <h3 id="demo-cat-title">Other</h3>
+            <p id="demo-cat-advice" style="color: var(--muted); font-size: 14px; margin: 6px 0 0;"></p>
+          </div>
+          <div>
+            <div style="font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
+              Top items detected in category
+            </div>
+            <ul id="demo-cat-examples" style="margin: 0; padding-left: 18px; font-size: 13px; color: var(--text);"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section id="views" class="section container">
+      <h2>Nine Purpose-Built Desktop Views</h2>
+      <p class="section-sub">Switch instantaneously with the collapsible sidebar or keyboard shortcuts <kbd>Ctrl+1</kbd> through <kbd>Ctrl+9</kbd>.</p>
+
+      <div class="grid-3">
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">1 · Overview</span><kbd>Ctrl+1</kbd></div>
+          <h3>Executive Storage Dashboard</h3>
+          <p>Segmented category bar, clickable Category Inspector, live RAM/Swap monitor, Storage Temperature folder heatmap, File Size &amp; Age curves, Top File Types, and one-click Low-Risk Trash recommendations.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">2 · Disks</span><kbd>Ctrl+2</kbd></div>
+          <h3>Volumes &amp; Mount Points</h3>
+          <p>Auto-detects fixed drives, external volumes, filesystems, capacity, and last scan timestamps. Launch volume-wide scans or pick any custom folder without fabricating SMART or temperature data.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">3 · Explorer</span><kbd>Ctrl+3</kbd></div>
+          <h3>Tree View &amp; Squarified Treemap</h3>
+          <p>Virtualized hierarchical table with clickable sort columns alongside a pure-Rust Squarified Treemap. Zoom into folders, navigate via breadcrumbs, filter live, and reveal files in your OS file manager.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">4 · History</span><kbd>Ctrl+4</kbd></div>
+          <h3>Snapshots &amp; Statistical Engine</h3>
+          <p>Inspect 24h / 7d / 30d / 90d / 1y / All trends. Compare any two snapshots to see added/removed bytes, growing folders, moving averages, anomaly spikes, and caveat-aware capacity projections.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">5 · Applications</span><kbd>Ctrl+5</kbd></div>
+          <h3>Installed Software Audit</h3>
+          <p>Reads Windows Registry, Linux <code>dpkg-query</code>, or macOS <code>/Applications</code> bundles. Distinguishes declared vs. measured sizes and launches the official OS uninstaller instead of manual folder deletion.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">6 · Development</span><kbd>Ctrl+6</kbd></div>
+          <h3>Developer Artifact Radar</h3>
+          <p>Groups projects by language and separates source code from regenerable dependencies and build outputs. Integrates read-only Docker CLI inspection without touching Docker internals directly.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">7 · Duplicates</span><kbd>Ctrl+7</kbd></div>
+          <h3>5-Phase BLAKE3 Deduplication</h3>
+          <p>Size grouping &rarr; singleton filter &rarr; head+tail partial hash &rarr; parallel full BLAKE3 hash &rarr; byte-for-byte check. Detects hard links and always protects at least one copy (oldest by default).</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">8 · Cleanup</span><kbd>Ctrl+8</kbd></div>
+          <h3>Safe Batched Trash Pipeline</h3>
+          <p>Classifies candidates into Low Risk, Review Required, and Protected. Deduplicates nested folders, streams live progress with cancel, and falls back per-item when a file is locked by another app.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-meta"><span class="tag">9 · Settings</span><kbd>Ctrl+9</kbd></div>
+          <h3>Full Local Control</h3>
+          <p>Configure Light/Dark theme, scan thread budget, path exclusions, snapshot retention days, permanent-delete safety lock, and one-click local SQLite history wipe.</p>
+        </article>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section id="dev-ecosystems" class="section container">
+      <h2>12+ Developer Ecosystems Recognized Automatically</h2>
+      <p class="section-sub">Detected directly from the in-memory scan tree with zero extra disk traversal.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ecosystem</th>
+              <th>Project Markers</th>
+              <th>Regenerable Artifacts Detected</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Rust</strong></td>
+              <td><code>Cargo.toml</code></td>
+              <td><code>target/</code>, global <code>.cargo</code> caches</td>
+            </tr>
+            <tr>
+              <td><strong>JavaScript / TypeScript</strong></td>
+              <td><code>package.json</code></td>
+              <td><code>node_modules/</code>, <code>dist/</code>, <code>.next/</code>, <code>.astro/</code>, <code>.nuxt/</code>, <code>.vite/</code>, <code>build/</code></td>
+            </tr>
+            <tr>
+              <td><strong>Python</strong></td>
+              <td><code>pyproject.toml</code>, <code>requirements.txt</code></td>
+              <td><code>.venv/</code>, <code>venv/</code>, <code>__pycache__/</code>, <code>.pytest_cache/</code>, <code>.mypy_cache/</code></td>
+            </tr>
+            <tr>
+              <td><strong>Go</strong></td>
+              <td><code>go.mod</code></td>
+              <td><code>vendor/</code>, <code>bin/</code>, <code>go-build</code> cache</td>
+            </tr>
+            <tr>
+              <td><strong>C# / .NET</strong></td>
+              <td><code>*.csproj</code>, <code>*.sln</code></td>
+              <td><code>bin/</code>, <code>obj/</code>, <code>.nuget</code> cache</td>
+            </tr>
+            <tr>
+              <td><strong>Java / Kotlin (Maven &amp; Gradle)</strong></td>
+              <td><code>pom.xml</code>, <code>build.gradle</code></td>
+              <td><code>target/</code>, <code>build/</code>, <code>.gradle/</code>, <code>.m2/</code></td>
+            </tr>
+            <tr>
+              <td><strong>Flutter / Dart</strong></td>
+              <td><code>pubspec.yaml</code></td>
+              <td><code>build/</code>, <code>.dart_tool/</code>, <code>.pub-cache</code></td>
+            </tr>
+            <tr>
+              <td><strong>PHP · Ruby · Swift · C/C++ · Unity/Unreal</strong></td>
+              <td><code>composer.json</code>, <code>Gemfile</code>, <code>Package.swift</code>, <code>CMakeLists.txt</code>, <code>*.uproject</code></td>
+              <td><code>vendor/</code>, <code>.build/</code>, <code>cmake-build-*</code>, <code>Library/</code>, <code>Intermediate/</code>, <code>Binaries/</code></td>
+            </tr>
+            <tr>
+              <td><strong>Docker (CLI Read-Only)</strong></td>
+              <td><code>docker system df</code></td>
+              <td>Images, containers, volumes, build cache (reported with official <code>docker</code> prune commands)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section class="section container">
+      <h2>10-Step Safe Cleanup Pipeline</h2>
+      <p class="section-sub">Permanent deletion is disabled by default. Every cleanup operation moves files to your OS Recycle Bin / Trash unless explicitly unlocked in Settings.</p>
+      <ol class="steps-list">
+        <li><strong>1. Detect</strong><span>Collects caches, build outputs, logs, installers, and duplicate peers.</span></li>
+        <li><strong>2. Classify</strong><span>Assigns Low Risk, Review Required, or Protected.</span></li>
+        <li><strong>3. Evidence</strong><span>Shows exact path, size, file count, and reason.</span></li>
+        <li><strong>4. Deduplicate</strong><span>Prunes nested children already covered by a parent candidate.</span></li>
+        <li><strong>5. Select</strong><span>Nothing is auto-selected; you choose every item.</span></li>
+        <li><strong>6. Preview</strong><span>Displays exact item count, bytes, and risk summary.</span></li>
+        <li><strong>7. Confirm</strong><span>Explicit user approval before touching disk.</span></li>
+        <li><strong>8. Re-validate</strong><span>Re-checks existence, symlink status, and file/dir type.</span></li>
+        <li><strong>9. Execute</strong><span>Batched system Trash with per-item locked-file fallback.</span></li>
+        <li><strong>10. Audit &amp; Refresh</strong><span>Logs every result to SQLite and refreshes storage views.</span></li>
+      </ol>
+    </section>
+
+    <section class="container">
+      <div class="cta-box">
+        <h2>Want to see how it is built under the hood?</h2>
+        <p>Dive into the 9-crate Rust workspace, thread model, and SQLite schema — or jump straight to downloads.</p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="architecture.html">Explore Architecture</a>
+          <a class="btn-secondary" href="download.html">Download v0.1.0</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="index.html" style="margin-bottom: 10px;">
+            <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="24" height="24" />
+            <span>CrabSpace</span>
+          </a>
+          <p style="font-size: 13px; color: var(--muted); margin: 0;">
+            Native, local-first storage intelligence written in pure Rust.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Pages</h4>
+          <a href="index.html">Overview</a>
+          <a href="features.html">Features</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="download.html">Download</a>
+          <a href="docs.html">Docs &amp; FAQ</a>
+        </div>
+        <div class="footer-col">
+          <h4>Downloads (v0.1.0)</h4>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">Windows (.exe)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.zip">Windows (.zip)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-linux-x86_64.tar.gz">Linux (x64)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-arm64.tar.gz">macOS (Apple Silicon)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-x86_64.tar.gz">macOS (Intel)</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub Repository</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases" target="_blank" rel="noopener">All Releases</a>
+          <a href="https://github.com/MHAlberto/crabdisk/issues" target="_blank" rel="noopener">Report an Issue</a>
+          <a href="https://github.com/MHAlberto/crabdisk/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>CrabSpace — MIT License · Built by <a href="https://github.com/MHAlberto" target="_blank" rel="noopener">MHAlberto</a> &amp; Contributors.</span>
+        <span>Zero telemetry · Works 100% offline</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>

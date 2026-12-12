@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Architecture — CrabSpace</title>
+  <meta name="description" content="Inside CrabSpace's 9-crate Rust workspace, zero-unsafe guarantee, decoupled worker threads, embedded SQLite WAL schema, and filesystem safety boundaries." />
+  <link rel="icon" type="image/png" href="assets/crabspace-logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="28" height="28" />
+        <span>CrabSpace</span>
+        <span class="brand-tag">v0.1.0</span>
+      </a>
+      <nav id="nav-links" class="nav-links" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="features.html">Features</a>
+        <a href="architecture.html" class="active">Architecture</a>
+        <a href="download.html">Download</a>
+        <a href="docs.html">Docs &amp; FAQ</a>
+        <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="btn-ghost" type="button" aria-label="Toggle theme">Light Mode</button>
+        <button id="menu-toggle" class="btn-ghost menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-header">
+      <div class="container">
+        <div class="eyebrow">Engineering &amp; Internals</div>
+        <h1>Modular 9-Crate Rust Architecture</h1>
+        <p>
+          Designed with <code>unsafe_code = "forbid"</code>, zero web runtimes, decoupled background workers, and a
+          headless core that can be tested independently without loading <code>egui</code>.
+        </p>
+      </div>
+    </section>
+
+    <section class="section container">
+      <h2>Thread &amp; Data Flow</h2>
+      <p class="section-sub">
+        The UI thread never touches disk directly. Heavy scans, BLAKE3 hashing, SQLite writes, and batched Trash
+        operations run on dedicated background threads communicating over bounded <code>crossbeam-channel</code> queues.
+      </p>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CrabSpace thread and crate architecture diagram">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#7ba4db" />
+            </marker>
+          </defs>
+
+          <!-- UI Thread -->
+          <rect x="20" y="26" width="220" height="218" rx="6" fill="none" stroke="#e8622b" stroke-width="1.5" />
+          <text x="36" y="52" fill="#e8622b" font-size="12" font-weight="600" font-family="monospace">UI THREAD (60 FPS)</text>
+          <rect x="36" y="70" width="188" height="44" rx="4" fill="#262626" stroke="#3a3a3a" />
+          <text x="50" y="96" fill="#eaeaea" font-size="13" font-family="monospace">craft-ui (egui)</text>
+          <rect x="36" y="126" width="188" height="44" rx="4" fill="#262626" stroke="#3a3a3a" />
+          <text x="50" y="152" fill="#eaeaea" font-size="13" font-family="monospace">Treemap &amp; Charts</text>
+          <rect x="36" y="182" width="188" height="44" rx="4" fill="#262626" stroke="#3a3a3a" />
+          <text x="50" y="208" fill="#eaeaea" font-size="13" font-family="monospace">Cached UI State</text>
+
+          <!-- Channels -->
+          <line x1="242" y1="92" x2="318" y2="62" stroke="#7ba4db" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="242" y1="135" x2="318" y2="135" stroke="#7ba4db" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="242" y1="178" x2="318" y2="208" stroke="#7ba4db" stroke-width="1.5" marker-end="url(#arrow)" />
+          <text x="252" y="124" fill="#929292" font-size="11" font-family="monospace">bounded</text>
+
+          <!-- Workers -->
+          <rect x="322" y="26" width="276" height="66" rx="6" fill="#262626" stroke="#3a3a3a" />
+          <text x="338" y="50" fill="#7ba4db" font-size="12" font-weight="600" font-family="monospace">SCAN WORKER (Rayon Pool)</text>
+          <text x="338" y="72" fill="#929292" font-size="12" font-family="sans-serif">PortableScanner · Dev Detector · Classifier</text>
+
+          <rect x="322" y="102" width="276" height="66" rx="6" fill="#262626" stroke="#3a3a3a" />
+          <text x="338" y="126" fill="#6db889" font-size="12" font-weight="600" font-family="monospace">CLEANUP WORKER</text>
+          <text x="338" y="148" fill="#929292" font-size="12" font-family="sans-serif">Re-validate · Batched Trash · Audit Log</text>
+
+          <rect x="322" y="178" width="276" height="66" rx="6" fill="#262626" stroke="#3a3a3a" />
+          <text x="338" y="202" fill="#d9a152" font-size="12" font-weight="600" font-family="monospace">DUPLICATES WORKER</text>
+          <text x="338" y="224" fill="#929292" font-size="12" font-family="sans-serif">5-Phase BLAKE3 · Byte-for-Byte Verify</text>
+
+          <!-- Persistence -->
+          <line x1="600" y1="59" x2="674" y2="105" stroke="#7ba4db" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="600" y1="135" x2="674" y2="135" stroke="#7ba4db" stroke-width="1.5" marker-end="url(#arrow)" />
+
+          <rect x="678" y="42" width="222" height="186" rx="6" fill="none" stroke="#7ba4db" stroke-width="1.5" />
+          <text x="694" y="68" fill="#7ba4db" font-size="12" font-weight="600" font-family="monospace">PERSISTENCE &amp; STATS</text>
+          <rect x="694" y="84" width="190" height="40" rx="4" fill="#262626" stroke="#3a3a3a" />
+          <text x="708" y="108" fill="#eaeaea" font-size="12" font-family="monospace">SQLite WAL (craft-storage)</text>
+          <rect x="694" y="134" width="190" height="36" rx="4" fill="#262626" stroke="#3a3a3a" />
+          <text x="708" y="156" fill="#eaeaea" font-size="12" font-family="monospace">craft-history (Diffs)</text>
+          <rect x="694" y="178" width="190" height="36" rx="4" fill="#262626" stroke="#3a3a3a" />
+          <text x="708" y="200" fill="#eaeaea" font-size="12" font-family="monospace">craft-stats (Regression)</text>
+        </svg>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section class="section container">
+      <h2>Workspace Crates</h2>
+      <p class="section-sub">Clean dependency boundaries prevent circular coupling and keep incremental compile times fast.</p>
+
+      <div class="grid-3">
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-core</code><span class="tag">Headless</span></div>
+          <h3>Domain &amp; Classifier</h3>
+          <p>Core data models, mutually exclusive zero-allocation file classifier, TOML configuration, and tabular byte/time formatters.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-scanner</code><span class="tag">Engine</span></div>
+          <h3>Parallel Scanner</h3>
+          <p><code>ScanBackend</code> trait, cancelable/pausable <code>PortableScanner</code>, 12+ language dev detector, 5-phase BLAKE3 duplicates, and <code>notify</code> watcher.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-storage</code><span class="tag">SQLite WAL</span></div>
+          <h3>Embedded Database</h3>
+          <p>Versioned migrations, compact startup cache (depth-bounded for instant launch), retention pruning, and cleanup audit events.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-history</code><span class="tag">Snapshots</span></div>
+          <h3>Historical Comparison</h3>
+          <p>Time-window queries (24h to All), snapshot-to-snapshot folder and category diffs, and explicit visibility warnings for scan errors.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-stats</code><span class="tag">Pure Rust</span></div>
+          <h3>Statistical Engine</h3>
+          <p>Zero heavy dependencies: mean, median, stddev, 7d/30d moving averages, OLS linear regression, anomaly detection, and depletion estimates.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-cleanup</code><span class="tag">Safety</span></div>
+          <h3>Cleanup Pipeline</h3>
+          <p>Pure-function protected-path rules, hierarchical deduplication, target re-validation, batched system Trash, and live progress streaming.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-platform</code><span class="tag">OS APIs</span></div>
+          <h3>Platform Abstraction</h3>
+          <p>Volume enumeration, live RAM/Swap/RSS via <code>sysinfo</code>, installed apps (Registry / <code>dpkg</code> / <code>.app</code>), Docker CLI, and file manager reveal.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-ui</code><span class="tag">egui</span></div>
+          <h3>Desktop Interface</h3>
+          <p>Flat Light/Dark design tokens, custom vector icons, Painter charts, Squarified Treemap, virtualized lists, and frameless window controls.</p>
+        </article>
+        <article class="panel">
+          <div class="panel-meta"><code>crates/craft-app</code><span class="tag">Binary</span></div>
+          <h3>Native Runtime</h3>
+          <p>Builds <code>crabspace</code> / <code>crabspace.exe</code> with embedded Windows icon &amp; version metadata, decoupled workers, and Markdown report export.</p>
+        </article>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section id="safety" class="section container">
+      <h2>Safety, Accuracy &amp; Privacy Guarantees</h2>
+      <div class="grid-2">
+        <article class="panel">
+          <h3>Protected Path Guards</h3>
+          <p>
+            Pure-function rules block OS roots (<code>C:\Windows</code>, <code>/System</code>, <code>/usr</code>,
+            <code>/etc</code>, <code>/bin</code>), version-control internals (<code>.git</code>), credentials
+            (<code>.ssh</code>, <code>.gnupg</code>, <code>.aws</code>, <code>.env</code>, <code>*.pem</code>,
+            <code>*.key</code>, <code>*.kdbx</code>), and Docker internal storage.
+          </p>
+        </article>
+        <article class="panel">
+          <h3>TOCTOU &amp; Symlink Protection</h3>
+          <p>
+            Immediately prior to removing any item, CrabSpace re-reads <code>symlink_metadata</code> to verify that
+            the path still exists, did not turn into a symlink, and still matches its scanned file/directory type.
+          </p>
+        </article>
+        <article class="panel">
+          <h3>Explicit Measurement Honesty</h3>
+          <p>
+            When OS-reported used space exceeds scanned allocated bytes (due to permissions, VSS snapshots, or
+            filesystem metadata), CrabSpace surfaces the difference explicitly as <strong>Unaccounted</strong> rather
+            than fudging numbers.
+          </p>
+        </article>
+        <article class="panel">
+          <h3>Local-First Privacy</h3>
+          <p>
+            No analytics, no crash-report uploads, no accounts, no background network beacons. Your file paths and
+            SQLite history never leave your machine and can be wiped with one click in Settings.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="index.html" style="margin-bottom: 10px;">
+            <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="24" height="24" />
+            <span>CrabSpace</span>
+          </a>
+          <p style="font-size: 13px; color: var(--muted); margin: 0;">
+            Native, local-first storage intelligence written in pure Rust.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Pages</h4>
+          <a href="index.html">Overview</a>
+          <a href="features.html">Features</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="download.html">Download</a>
+          <a href="docs.html">Docs &amp; FAQ</a>
+        </div>
+        <div class="footer-col">
+          <h4>Downloads (v0.1.0)</h4>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">Windows (.exe)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.zip">Windows (.zip)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-linux-x86_64.tar.gz">Linux (x64)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-arm64.tar.gz">macOS (Apple Silicon)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-x86_64.tar.gz">macOS (Intel)</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/MHAlberto/crabdisk" target="_blank" rel="noopener">GitHub Repository</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases" target="_blank" rel="noopener">All Releases</a>
+          <a href="https://github.com/MHAlberto/crabdisk/issues" target="_blank" rel="noopener">Report an Issue</a>
+          <a href="https://github.com/MHAlberto/crabdisk/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>CrabSpace — MIT License · Built by <a href="https://github.com/MHAlberto" target="_blank" rel="noopener">MHAlberto</a> &amp; Contributors.</span>
+        <span>Zero telemetry · Works 100% offline</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>
