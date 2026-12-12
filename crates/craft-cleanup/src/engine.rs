@@ -305,41 +305,121 @@ pub fn execute_cleanup_with_progress(
     let mut succeeded = 0usize;
     let mut skipped = 0usize;
     let mut freed_bytes = 0u64;
+    let mut processed = 0usize;
 
-    // Fast path for Trash mode: validate & submit batches of up to 25 items via `trash::delete_all`
-    // (5x-10x faster on Windows COM Shell API), automatically falling back to per-item handling
-    // if any item in a batch is locked/in use!
+    // Trash mode: batch consecutive standalone files (fast COM call), but process
+    // directories individually so huge folders (Temp, node_modules, caches) stream
+    // live progress, respect cancellation, and never stall a 25-dir batch.
     if preview.mode == CleanupActionMode::Trash {
-        const BATCH_SIZE: usize = 25;
-        let mut processed = 0usize;
+        const FILE_BATCH_SIZE: usize = 25;
+        let mut idx = 0usize;
 
-        for chunk in preview.items.chunks(BATCH_SIZE) {
-            if cancel_flag.is_some_and(|c| c.load(Ordering::Relaxed)) {
+        while idx < preview.items.len() {
+            if is_cancelled(cancel_flag) {
                 break;
             }
-            if let Some(tx) = progress_tx {
-                let _ = tx.try_send(CleanupProgress {
+
+            let item = &preview.items[idx];
+            if item.is_dir {
+                emit_progress(
+                    progress_tx,
                     processed,
                     total,
                     succeeded,
                     skipped,
                     freed_bytes,
-                    current_path: chunk.first().map(|i| i.path.clone()).unwrap_or_default(),
-                });
-            }
+                    item.path.clone(),
+                );
 
-            let mut valid_items: Vec<(&CleanupCandidate, PathBuf)> =
-                Vec::with_capacity(chunk.len());
-            for item in chunk {
                 match revalidate_target(item) {
-                    Ok(clean_path) => valid_items.push((item, clean_path)),
+                    Ok(clean_path) => {
+                        let outcome = trash_directory_with_fallback(
+                            &clean_path,
+                            item.size_bytes,
+                            cancel_flag,
+                            progress_tx,
+                            processed,
+                            total,
+                            succeeded,
+                            skipped,
+                            freed_bytes,
+                        );
+                        processed += 1;
+                        match outcome {
+                            Ok((actual_bytes, detail)) => {
+                                succeeded += 1;
+                                freed_bytes = freed_bytes.saturating_add(actual_bytes);
+                                events.push(CleanupEventRecord {
+                                    timestamp: now,
+                                    path: item.path.clone(),
+                                    size_bytes: actual_bytes,
+                                    mode: preview.mode,
+                                    success: true,
+                                    detail,
+                                });
+                            }
+                            Err(err) => {
+                                skipped += 1;
+                                events.push(CleanupEventRecord {
+                                    timestamp: now,
+                                    path: item.path.clone(),
+                                    size_bytes: 0,
+                                    mode: preview.mode,
+                                    success: false,
+                                    detail: err,
+                                });
+                            }
+                        }
+                    }
                     Err(reason) => {
                         skipped += 1;
                         processed += 1;
                         events.push(CleanupEventRecord {
                             timestamp: now,
                             path: item.path.clone(),
-                            size_bytes: item.size_bytes,
+                            size_bytes: 0,
+                            mode: preview.mode,
+                            success: false,
+                            detail: reason,
+                        });
+                    }
+                }
+                idx += 1;
+                continue;
+            }
+
+            // Collect a batch of consecutive standalone files.
+            let batch_start = idx;
+            while idx < preview.items.len()
+                && !preview.items[idx].is_dir
+                && idx - batch_start < FILE_BATCH_SIZE
+            {
+                idx += 1;
+            }
+            let chunk = &preview.items[batch_start..idx];
+
+            emit_progress(
+                progress_tx,
+                processed,
+                total,
+                succeeded,
+                skipped,
+                freed_bytes,
+                chunk.first().map(|i| i.path.clone()).unwrap_or_default(),
+            );
+
+            let mut valid_items: Vec<(&CleanupCandidate, PathBuf)> =
+                Vec::with_capacity(chunk.len());
+            for file_item in chunk {
+                match revalidate_target(file_item) {
+                    Ok(clean_path) => valid_items.push((file_item, clean_path)),
+                    Err(reason) => {
+                        skipped += 1;
+                        processed += 1;
+                        events.push(CleanupEventRecord {
+                            timestamp: now,
+                            path: file_item.path.clone(),
+                            size_bytes: 0,
                             mode: preview.mode,
                             success: false,
                             detail: reason,
@@ -355,62 +435,57 @@ pub fn execute_cleanup_with_progress(
             let batch_paths: Vec<&std::path::Path> =
                 valid_items.iter().map(|(_, p)| p.as_path()).collect();
             if trash::delete_all(&batch_paths).is_ok() {
-                for (item, _) in valid_items {
+                for (file_item, _) in valid_items {
                     succeeded += 1;
                     processed += 1;
-                    freed_bytes = freed_bytes.saturating_add(item.size_bytes);
+                    freed_bytes = freed_bytes.saturating_add(file_item.size_bytes);
                     events.push(CleanupEventRecord {
                         timestamp: now,
-                        path: item.path.clone(),
-                        size_bytes: item.size_bytes,
+                        path: file_item.path.clone(),
+                        size_bytes: file_item.size_bytes,
                         mode: preview.mode,
                         success: true,
                         detail: "Moved to system Trash.".to_string(),
                     });
                 }
             } else {
-                // Batch hit a locked/in-use item: process individually so unlocked items still succeed.
-                for (item, clean_path) in valid_items {
-                    if cancel_flag.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                // Batch hit a locked/in-use file: process individually so unlocked files still succeed.
+                for (file_item, clean_path) in valid_items {
+                    if is_cancelled(cancel_flag) {
                         break;
                     }
-                    let res: Result<String, String> = match trash::delete(&clean_path) {
-                        Ok(()) => Ok("Moved to system Trash.".to_string()),
-                        Err(first_err) if item.is_dir => {
-                            let (trashed, sk) = trash_unlocked_children(&clean_path);
-                            if trashed > 0 {
-                                Ok(format!(
-                                    "Moved {trashed} unlocked item(s) to Trash ({sk} in use skipped)."
-                                ))
-                            } else {
-                                Err(format!("In use or locked: {first_err}"))
-                            }
-                        }
-                        Err(e) => Err(e.to_string()),
-                    };
+                    emit_progress(
+                        progress_tx,
+                        processed,
+                        total,
+                        succeeded,
+                        skipped,
+                        freed_bytes,
+                        file_item.path.clone(),
+                    );
                     processed += 1;
-                    match res {
-                        Ok(detail) => {
+                    match trash::delete(&clean_path) {
+                        Ok(()) => {
                             succeeded += 1;
-                            freed_bytes = freed_bytes.saturating_add(item.size_bytes);
+                            freed_bytes = freed_bytes.saturating_add(file_item.size_bytes);
                             events.push(CleanupEventRecord {
                                 timestamp: now,
-                                path: item.path.clone(),
-                                size_bytes: item.size_bytes,
+                                path: file_item.path.clone(),
+                                size_bytes: file_item.size_bytes,
                                 mode: preview.mode,
                                 success: true,
-                                detail,
+                                detail: "Moved to system Trash.".to_string(),
                             });
                         }
-                        Err(err) => {
+                        Err(e) => {
                             skipped += 1;
                             events.push(CleanupEventRecord {
                                 timestamp: now,
-                                path: item.path.clone(),
-                                size_bytes: item.size_bytes,
+                                path: file_item.path.clone(),
+                                size_bytes: 0,
                                 mode: preview.mode,
                                 success: false,
-                                detail: format!("Removal failed: {err}"),
+                                detail: format!("In use or locked: {e}"),
                             });
                         }
                     }
@@ -418,43 +493,42 @@ pub fn execute_cleanup_with_progress(
             }
         }
 
-        if let Some(tx) = progress_tx {
-            let _ = tx.try_send(CleanupProgress {
-                processed: events.len(),
-                total,
-                succeeded,
-                skipped,
-                freed_bytes,
-                current_path: PathBuf::new(),
-            });
-        }
+        emit_progress(
+            progress_tx,
+            events.len(),
+            total,
+            succeeded,
+            skipped,
+            freed_bytes,
+            PathBuf::new(),
+        );
         return Ok(events);
     }
 
-    // Permanent deletion mode: always per-item with strict re-validation.
-    for (idx, item) in preview.items.iter().enumerate() {
-        if cancel_flag.is_some_and(|c| c.load(Ordering::Relaxed)) {
+    // Direct Permanent Deletion mode: fast, best-effort, cancelable, and immediately frees disk space.
+    for item in &preview.items {
+        if is_cancelled(cancel_flag) {
             break;
         }
-        if let Some(tx) = progress_tx {
-            let _ = tx.try_send(CleanupProgress {
-                processed: idx,
-                total,
-                succeeded,
-                skipped,
-                freed_bytes,
-                current_path: item.path.clone(),
-            });
-        }
+        emit_progress(
+            progress_tx,
+            processed,
+            total,
+            succeeded,
+            skipped,
+            freed_bytes,
+            item.path.clone(),
+        );
 
         let clean_path = match revalidate_target(item) {
             Ok(p) => p,
             Err(reason) => {
                 skipped += 1;
+                processed += 1;
                 events.push(CleanupEventRecord {
                     timestamp: now,
                     path: item.path.clone(),
-                    size_bytes: item.size_bytes,
+                    size_bytes: 0,
                     mode: preview.mode,
                     success: false,
                     detail: reason,
@@ -463,55 +537,131 @@ pub fn execute_cleanup_with_progress(
             }
         };
 
-        let op_result: Result<String, String> = if item.is_dir {
-            fs::remove_dir_all(&clean_path)
-                .map(|()| "Permanently removed.".to_string())
-                .map_err(|e| e.to_string())
-        } else {
-            fs::remove_file(&clean_path)
-                .map(|()| "Permanently removed.".to_string())
-                .map_err(|e| e.to_string())
-        };
+        processed += 1;
+        if item.is_dir {
+            let stats = remove_dir_best_effort(
+                &clean_path,
+                cancel_flag,
+                progress_tx,
+                processed.saturating_sub(1),
+                total,
+                succeeded,
+                skipped,
+                freed_bytes,
+            );
 
-        match op_result {
-            Ok(detail) => {
+            if stats.fully_removed {
+                let actual = stats.bytes_deleted;
                 succeeded += 1;
-                freed_bytes = freed_bytes.saturating_add(item.size_bytes);
+                freed_bytes = freed_bytes.saturating_add(actual);
                 events.push(CleanupEventRecord {
                     timestamp: now,
                     path: item.path.clone(),
-                    size_bytes: item.size_bytes,
+                    size_bytes: actual,
                     mode: preview.mode,
                     success: true,
-                    detail,
+                    detail: format!("Permanently deleted ({} file(s)).", stats.files_deleted),
                 });
-            }
-            Err(err) => {
+            } else if stats.files_deleted > 0 {
+                succeeded += 1;
+                freed_bytes = freed_bytes.saturating_add(stats.bytes_deleted);
+                events.push(CleanupEventRecord {
+                    timestamp: now,
+                    path: item.path.clone(),
+                    size_bytes: stats.bytes_deleted,
+                    mode: preview.mode,
+                    success: true,
+                    detail: format!(
+                        "Permanently deleted {} file(s); {} in-use file(s) skipped.",
+                        stats.files_deleted, stats.files_skipped
+                    ),
+                });
+            } else {
                 skipped += 1;
                 events.push(CleanupEventRecord {
                     timestamp: now,
                     path: item.path.clone(),
-                    size_bytes: item.size_bytes,
+                    size_bytes: 0,
                     mode: preview.mode,
                     success: false,
-                    detail: format!("Removal failed: {err}"),
+                    detail: if stats.cancelled {
+                        "Cancelled by user.".to_string()
+                    } else {
+                        format!(
+                            "Skipped: {} file(s) locked or in use by another process.",
+                            stats.files_skipped.max(1)
+                        )
+                    },
                 });
+            }
+        } else {
+            let actual_len = fs::symlink_metadata(&clean_path)
+                .map(|m| m.len())
+                .unwrap_or(item.size_bytes);
+            match remove_file_force_ro(&clean_path) {
+                Ok(()) => {
+                    succeeded += 1;
+                    freed_bytes = freed_bytes.saturating_add(actual_len);
+                    events.push(CleanupEventRecord {
+                        timestamp: now,
+                        path: item.path.clone(),
+                        size_bytes: actual_len,
+                        mode: preview.mode,
+                        success: true,
+                        detail: "Permanently deleted.".to_string(),
+                    });
+                }
+                Err(err) => {
+                    skipped += 1;
+                    events.push(CleanupEventRecord {
+                        timestamp: now,
+                        path: item.path.clone(),
+                        size_bytes: 0,
+                        mode: preview.mode,
+                        success: false,
+                        detail: format!("In use or permission denied: {err}"),
+                    });
+                }
             }
         }
     }
 
+    emit_progress(
+        progress_tx,
+        events.len(),
+        total,
+        succeeded,
+        skipped,
+        freed_bytes,
+        PathBuf::new(),
+    );
+
+    Ok(events)
+}
+
+fn is_cancelled(cancel_flag: Option<&Arc<AtomicBool>>) -> bool {
+    cancel_flag.is_some_and(|c| c.load(Ordering::Relaxed))
+}
+
+fn emit_progress(
+    progress_tx: Option<&Sender<CleanupProgress>>,
+    processed: usize,
+    total: usize,
+    succeeded: usize,
+    skipped: usize,
+    freed_bytes: u64,
+    current_path: PathBuf,
+) {
     if let Some(tx) = progress_tx {
         let _ = tx.try_send(CleanupProgress {
-            processed: events.len(),
+            processed,
             total,
             succeeded,
             skipped,
             freed_bytes,
-            current_path: PathBuf::new(),
+            current_path,
         });
     }
-
-    Ok(events)
 }
 
 fn revalidate_target(item: &CleanupCandidate) -> Result<PathBuf, String> {
@@ -542,29 +692,247 @@ fn normalize_for_trash(path: &std::path::Path) -> PathBuf {
     }
 }
 
-fn trash_unlocked_children(dir: &std::path::Path) -> (usize, usize) {
+#[allow(clippy::too_many_arguments)]
+fn trash_directory_with_fallback(
+    dir: &std::path::Path,
+    estimated_bytes: u64,
+    cancel_flag: Option<&Arc<AtomicBool>>,
+    progress_tx: Option<&Sender<CleanupProgress>>,
+    processed: usize,
+    total: usize,
+    succeeded: usize,
+    skipped: usize,
+    base_freed: u64,
+) -> Result<(u64, String), String> {
+    if trash::delete(dir).is_ok() {
+        return Ok((estimated_bytes, "Moved to system Trash.".to_string()));
+    }
+
+    // Directory had at least one locked file (e.g. AppData\Local\Temp, browser Cache):
+    // batch unlocked top-level children in groups of 20 so we stay fast and responsive.
     let Ok(entries) = fs::read_dir(dir) else {
-        return (0, 0);
+        return Err("In use or permission denied.".to_string());
     };
-    let mut trashed = 0usize;
-    let mut skipped = 0usize;
+
+    let mut children: Vec<(PathBuf, u64)> = Vec::new();
     for entry in entries.flatten() {
         let p = entry.path();
         if is_protected_path(&p) {
-            skipped += 1;
             continue;
         }
-        if let Ok(m) = fs::symlink_metadata(&p)
-            && m.file_type().is_symlink()
-        {
-            skipped += 1;
+        let Ok(m) = fs::symlink_metadata(&p) else {
+            continue;
+        };
+        if m.file_type().is_symlink() {
             continue;
         }
-        if trash::delete(&p).is_ok() {
-            trashed += 1;
+        let approx = if m.is_file() { m.len() } else { 0 };
+        children.push((p, approx));
+    }
+
+    const CHILD_BATCH: usize = 20;
+    let mut trashed = 0usize;
+    let mut child_skipped = 0usize;
+    let mut trashed_bytes = 0u64;
+
+    for chunk in children.chunks(CHILD_BATCH) {
+        if is_cancelled(cancel_flag) {
+            break;
+        }
+        emit_progress(
+            progress_tx,
+            processed,
+            total,
+            succeeded,
+            skipped,
+            base_freed.saturating_add(trashed_bytes),
+            chunk
+                .first()
+                .map(|(p, _)| p.clone())
+                .unwrap_or_else(|| dir.to_path_buf()),
+        );
+        let paths: Vec<&std::path::Path> = chunk.iter().map(|(p, _)| p.as_path()).collect();
+        if trash::delete_all(&paths).is_ok() {
+            trashed += chunk.len();
+            for (_, sz) in chunk {
+                trashed_bytes = trashed_bytes.saturating_add(*sz);
+            }
         } else {
-            skipped += 1;
+            for (p, sz) in chunk {
+                if is_cancelled(cancel_flag) {
+                    break;
+                }
+                if trash::delete(p).is_ok() {
+                    trashed += 1;
+                    trashed_bytes = trashed_bytes.saturating_add(*sz);
+                } else {
+                    child_skipped += 1;
+                }
+            }
         }
     }
-    (trashed, skipped)
+
+    if trashed > 0 {
+        // Estimate moved bytes proportionally if subdirs didn't report flat file len.
+        let reported = if trashed_bytes > 0 {
+            trashed_bytes
+        } else if !children.is_empty() {
+            estimated_bytes.saturating_mul(trashed as u64) / (children.len() as u64)
+        } else {
+            0
+        };
+        Ok((
+            reported,
+            format!("Moved {trashed} unlocked item(s) to Trash ({child_skipped} in use skipped)."),
+        ))
+    } else {
+        Err("In use or locked by running applications.".to_string())
+    }
+}
+
+struct DirRemovalStats {
+    bytes_deleted: u64,
+    files_deleted: usize,
+    files_skipped: usize,
+    fully_removed: bool,
+    cancelled: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn remove_dir_best_effort(
+    root: &std::path::Path,
+    cancel_flag: Option<&Arc<AtomicBool>>,
+    progress_tx: Option<&Sender<CleanupProgress>>,
+    processed: usize,
+    total: usize,
+    succeeded: usize,
+    skipped: usize,
+    base_freed: u64,
+) -> DirRemovalStats {
+    let mut stats = DirRemovalStats {
+        bytes_deleted: 0,
+        files_deleted: 0,
+        files_skipped: 0,
+        fully_removed: false,
+        cancelled: false,
+    };
+    let mut visited_entries = 0usize;
+
+    // Iterative post-order traversal (never follows symlinks, never touches protected paths).
+    let mut stack: Vec<(PathBuf, bool)> = vec![(root.to_path_buf(), false)];
+
+    while let Some((dir_path, expanded)) = stack.pop() {
+        if is_cancelled(cancel_flag) {
+            stats.cancelled = true;
+            return stats;
+        }
+
+        if expanded {
+            let _ = remove_empty_dir_force_ro(&dir_path);
+            continue;
+        }
+
+        if is_protected_path(&dir_path) {
+            stats.files_skipped += 1;
+            continue;
+        }
+
+        let Ok(read_dir) = fs::read_dir(&dir_path) else {
+            stats.files_skipped += 1;
+            continue;
+        };
+
+        stack.push((dir_path.clone(), true));
+
+        for entry_res in read_dir {
+            visited_entries += 1;
+            if visited_entries.is_multiple_of(64) && is_cancelled(cancel_flag) {
+                stats.cancelled = true;
+                return stats;
+            }
+            if visited_entries.is_multiple_of(150) {
+                emit_progress(
+                    progress_tx,
+                    processed,
+                    total,
+                    succeeded,
+                    skipped,
+                    base_freed.saturating_add(stats.bytes_deleted),
+                    dir_path.clone(),
+                );
+            }
+
+            let Ok(entry) = entry_res else {
+                stats.files_skipped += 1;
+                continue;
+            };
+            let path = entry.path();
+            if is_protected_path(&path) {
+                stats.files_skipped += 1;
+                continue;
+            }
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                stats.files_skipped += 1;
+                continue;
+            };
+            let ft = meta.file_type();
+            if ft.is_symlink() {
+                // Never follow symlinks; skip safely.
+                stats.files_skipped += 1;
+                continue;
+            }
+            if ft.is_dir() {
+                stack.push((path, false));
+            } else {
+                let len = meta.len();
+                if remove_file_force_ro(&path).is_ok() {
+                    stats.files_deleted += 1;
+                    stats.bytes_deleted = stats.bytes_deleted.saturating_add(len);
+                } else {
+                    stats.files_skipped += 1;
+                }
+            }
+        }
+    }
+
+    stats.fully_removed = !root.exists();
+    stats
+}
+
+fn remove_file_force_ro(path: &std::path::Path) -> std::io::Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+            if let Ok(meta) = fs::symlink_metadata(path) {
+                let mut perms = meta.permissions();
+                if perms.readonly() {
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    perms.set_readonly(false);
+                    let _ = fs::set_permissions(path, perms);
+                    return fs::remove_file(path);
+                }
+            }
+            Err(err)
+        }
+        Err(err) => Err(err),
+    }
+}
+
+fn remove_empty_dir_force_ro(path: &std::path::Path) -> std::io::Result<()> {
+    match fs::remove_dir(path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+            if let Ok(meta) = fs::symlink_metadata(path) {
+                let mut perms = meta.permissions();
+                if perms.readonly() {
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    perms.set_readonly(false);
+                    let _ = fs::set_permissions(path, perms);
+                    return fs::remove_dir(path);
+                }
+            }
+            Err(err)
+        }
+        Err(err) => Err(err),
+    }
 }

@@ -334,3 +334,51 @@ fn scanner_respects_exclusions_and_cleanup_blocks_type_mismatch() {
     assert!(!events[0].success);
     assert!(dir_path.exists());
 }
+
+#[test]
+fn permanent_cleanup_removes_nested_trees_skips_protected_and_reports_exact_bytes() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path();
+
+    let cache_dir = root.join("cache");
+    let f1 = cache_dir.join("sub/blob1.bin");
+    let f2 = cache_dir.join("sub/readonly.bin");
+    let protected_env = cache_dir.join("sub/.env");
+
+    write_sized(&f1, &vec![b'A'; 40_000]);
+    write_sized(&f2, &vec![b'B'; 30_000]);
+    write_sized(&protected_env, b"SECRET=1");
+
+    // Mark f2 read-only to verify best-effort permanent removal handles read-only build/cache files.
+    let mut perms = fs::metadata(&f2).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(&f2, perms).unwrap();
+
+    let cand = craft_core::model::CleanupCandidate {
+        id: "cache-tree".into(),
+        path: cache_dir.clone(),
+        size_bytes: 70_008,
+        category: craft_core::model::CleanupCategory::RegenerableCaches,
+        risk: craft_core::model::RiskLevel::LowRisk,
+        evidence: "test cache".into(),
+        modified_at: None,
+        is_dir: true,
+        selected: true,
+    };
+
+    let preview = preview_cleanup(&[cand], CleanupActionMode::Permanent);
+    let events = execute_cleanup(&preview, true).unwrap();
+    assert_eq!(events.len(), 1);
+    assert!(events[0].success);
+    assert_eq!(events[0].size_bytes, 70_000);
+    assert!(!f1.exists());
+    assert!(!f2.exists());
+    // Protected .env nested inside the cache directory MUST survive!
+    assert!(protected_env.exists());
+
+    let mut db = StorageDb::open_in_memory().unwrap();
+    db.record_cleanup_events_batch(&events).unwrap();
+    let recent = db.recent_cleanup_events(10).unwrap();
+    assert_eq!(recent.len(), 1);
+    assert_eq!(recent[0].size_bytes, 70_000);
+}

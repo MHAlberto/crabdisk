@@ -14,7 +14,7 @@
       <a class="brand" href="index.html">
         <img src="assets/crabspace-logo.png" alt="CrabSpace logo" width="28" height="28" />
         <span>CrabSpace</span>
-        <span class="brand-tag">v0.1.0</span>
+        <span class="brand-tag">v0.2.0</span>
       </a>
       <nav id="nav-links" class="nav-links" aria-label="Primary">
         <a href="index.html">Overview</a>
@@ -34,7 +34,7 @@
   <main>
     <section class="page-header">
       <div class="container">
-        <div class="eyebrow">Release v0.1.0</div>
+        <div class="eyebrow">Release v0.2.0</div>
         <h1>Download CrabSpace</h1>
         <p>
           Prebuilt native binaries compiled in GitHub Actions for Windows, Linux, and macOS. No installer required,
@@ -44,7 +44,7 @@
     </section>
 
     <section class="section container">
-      <h2>Native Binaries (v0.1.0)</h2>
+      <h2>Native Binaries (v0.2.0)</h2>
       <p class="section-sub">Your platform is automatically highlighted below. Every release ships with a <code>SHA256SUMS.txt</code> manifest.</p>
 
       <div class="grid-3">
@@ -56,8 +56,8 @@
           <h3>Windows Direct Executable</h3>
           <p class="tabular">Standalone <code>crabspace-windows-x86_64.exe</code> (11.3 MB). Double-click and run immediately — portable bundle also available.</p>
           <div class="actions-left">
-            <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">Download .exe</a>
-            <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.zip">Portable .zip</a>
+            <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-windows-x86_64.exe">Download .exe</a>
+            <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-windows-x86_64.zip">Portable .zip</a>
           </div>
         </article>
 
@@ -69,8 +69,8 @@
           <h3>macOS Universal Choices</h3>
           <p class="tabular">Native Apple Silicon (M1–M4, 4.6 MB) and Intel x86_64 (5.1 MB) archives containing the <code>crabspace</code> binary, README, and MIT license.</p>
           <div class="actions-left">
-            <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-arm64.tar.gz">Apple Silicon</a>
-            <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-x86_64.tar.gz">Intel x64</a>
+            <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-macos-arm64.tar.gz">Apple Silicon</a>
+            <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-macos-x86_64.tar.gz">Intel x64</a>
           </div>
         </article>
 
@@ -82,8 +82,8 @@
           <h3>Linux x86_64 Archive</h3>
           <p class="tabular">Native <code>crabspace-linux-x86_64.tar.gz</code> (6.4 MB). Extract and run <code>./crabspace</code> on Ubuntu, Fedora, Arch, or Debian.</p>
           <div class="actions-left">
-            <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-linux-x86_64.tar.gz">Download .tar.gz</a>
-            <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/SHA256SUMS.txt">SHA256SUMS</a>
+            <a class="btn-primary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-linux-x86_64.tar.gz">Download .tar.gz</a>
+            <a class="btn-secondary" href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/SHA256SUMS.txt">SHA256SUMS</a>
           </div>
         </article>
       </div>
@@ -152,9 +152,22 @@ cargo run --release</code></pre>
 
     <section class="section container">
       <h2>Release Notes</h2>
+      <article class="panel" style="margin-bottom: 16px;">
+        <div class="panel-meta">
+          <span class="tag tag-green">v0.2.0 · Latest</span>
+          <a class="link-arrow" style="margin: 0;" href="https://github.com/MHAlberto/crabdisk/releases/tag/v0.2.0" target="_blank" rel="noopener">View on GitHub &rarr;</a>
+        </div>
+        <h3>CrabSpace v0.2.0 — Fast Best-Effort Cleanup Engine</h3>
+        <ul style="color: var(--muted); font-size: 14px; padding-left: 20px; margin: 10px 0 0;">
+          <li><strong>No more frozen Trash batches</strong>: directories are now processed individually with live per-folder progress and batched 20-item fallback for locked folders like <code>AppData\Local\Temp</code> and browser caches.</li>
+          <li><strong>Fast Direct Permanent Delete</strong>: accessible directly in Cleanup (with explicit Preview confirmation checkbox), using an iterative post-order best-effort remover that clears read-only flags, skips locked/in-use files instead of aborting, protects nested <code>.git</code>/<code>.env</code>, checks cancellation every 64 files, and frees physical disk space immediately.</li>
+          <li><strong>Transactional SQLite Audit Log</strong>: batch-inserts cleanup events in a single SQLite transaction (&lt;3 ms for hundreds of items).</li>
+          <li><strong>Live Freed &amp; Skipped Stats</strong>: real-time freed bytes, skipped count, and immediate OS volume refresh after cleanup.</li>
+        </ul>
+      </article>
       <article class="panel">
         <div class="panel-meta">
-          <span class="tag tag-green">v0.1.0 · Latest</span>
+          <span class="tag">v0.1.0</span>
           <a class="link-arrow" style="margin: 0;" href="https://github.com/MHAlberto/crabdisk/releases/tag/v0.1.0" target="_blank" rel="noopener">View on GitHub &rarr;</a>
         </div>
         <h3>CrabSpace v0.1.0 — Initial Public Release</h3>
@@ -191,12 +204,12 @@ cargo run --release</code></pre>
           <a href="docs.html">Docs &amp; FAQ</a>
         </div>
         <div class="footer-col">
-          <h4>Downloads (v0.1.0)</h4>
-          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.exe">Windows (.exe)</a>
-          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-windows-x86_64.zip">Windows (.zip)</a>
-          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-linux-x86_64.tar.gz">Linux (x64)</a>
-          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-arm64.tar.gz">macOS (Apple Silicon)</a>
-          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.1.0/crabspace-macos-x86_64.tar.gz">macOS (Intel)</a>
+          <h4>Downloads (v0.2.0)</h4>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-windows-x86_64.exe">Windows (.exe)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-windows-x86_64.zip">Windows (.zip)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-linux-x86_64.tar.gz">Linux (x64)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-macos-arm64.tar.gz">macOS (Apple Silicon)</a>
+          <a href="https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-macos-x86_64.tar.gz">macOS (Intel)</a>
         </div>
         <div class="footer-col">
           <h4>Project</h4>

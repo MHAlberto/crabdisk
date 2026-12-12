@@ -134,28 +134,34 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
         );
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if state.config.allow_permanent_delete {
-                ui.selectable_value(
-                    &mut state.cleanup_mode,
-                    CleanupActionMode::Permanent,
-                    "Permanent",
-                );
-            } else {
-                state.cleanup_mode = CleanupActionMode::Trash;
-            }
+            ui.selectable_value(
+                &mut state.cleanup_mode,
+                CleanupActionMode::Permanent,
+                "Permanent (Fast)",
+            )
+            .on_hover_text(
+                "Bypasses Recycle Bin: frees disk space immediately and skips locked files gracefully. Requires explicit confirmation.",
+            );
             ui.selectable_value(
                 &mut state.cleanup_mode,
                 CleanupActionMode::Trash,
                 "Trash (Default)",
+            )
+            .on_hover_text(
+                "Moves items to your OS Recycle Bin (recoverable, but disk space is only freed after emptying Recycle Bin).",
             );
         });
     });
 
     ui.add_space(10.0);
 
-    // Live animated progress bar with processed/remaining count, percentage, freed bytes, and Cancel
+    // Live animated progress bar with processed/remaining count, percentage, freed bytes, skipped count, and Cancel
     if state.cleaning {
         let mut cancel_clicked = false;
+        let action_verb = match state.cleanup_mode {
+            CleanupActionMode::Trash => "Moving to Trash",
+            CleanupActionMode::Permanent => "Deleting permanently",
+        };
         egui::Frame::NONE
             .fill(t.bg_secondary)
             .corner_radius(egui::CornerRadius::same(4))
@@ -174,11 +180,12 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                             };
                             ui.label(
                                 RichText::new(format!(
-                                    "Cleaning: {} / {} ({pct:.1}%) · {} remaining · {} freed",
+                                    "{action_verb}: {} / {} ({pct:.1}%) · {} remaining · {} freed · {} skipped",
                                     format_count(p.processed as u64),
                                     format_count(p.total as u64),
                                     format_count(remaining as u64),
-                                    format_bytes(p.freed_bytes)
+                                    format_bytes(p.freed_bytes),
+                                    format_count(p.skipped as u64)
                                 ))
                                 .small()
                                 .monospace()
@@ -187,9 +194,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                         } else {
                             ui.label(
                                 RichText::new(if state.cleaning_label.is_empty() {
-                                    "Moving selected items to Trash..."
+                                    format!("{action_verb}...")
                                 } else {
-                                    &state.cleaning_label
+                                    state.cleaning_label.clone()
                                 })
                                 .small()
                                 .color(t.warning),

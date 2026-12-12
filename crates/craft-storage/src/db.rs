@@ -529,6 +529,47 @@ impl StorageDb {
         Ok(())
     }
 
+    /// Inserts a batch of cleanup audit events inside a single SQLite transaction so
+    /// logging hundreds of cleaned items takes milliseconds instead of seconds.
+    pub fn record_cleanup_events_batch(
+        &mut self,
+        events: &[CleanupEventRecord],
+    ) -> CraftResult<()> {
+        if events.is_empty() {
+            return Ok(());
+        }
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| CraftError::Storage(e.to_string()))?;
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO cleanup_events (timestamp, path, size_bytes, mode, success, detail)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                )
+                .map_err(|e| CraftError::Storage(e.to_string()))?;
+            for event in events {
+                let mode = match event.mode {
+                    CleanupActionMode::Trash => "trash",
+                    CleanupActionMode::Permanent => "permanent",
+                };
+                stmt.execute(params![
+                    event.timestamp,
+                    event.path.to_string_lossy(),
+                    event.size_bytes as i64,
+                    mode,
+                    i64::from(event.success),
+                    event.detail,
+                ])
+                .map_err(|e| CraftError::Storage(e.to_string()))?;
+            }
+        }
+        tx.commit()
+            .map_err(|e| CraftError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
     pub fn recent_cleanup_events(&self, limit: usize) -> CraftResult<Vec<CleanupEventRecord>> {
         let mut stmt = self
             .conn

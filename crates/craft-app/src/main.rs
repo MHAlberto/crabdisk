@@ -126,7 +126,11 @@ impl CrabSpaceApp {
                     let mut fail_count = 0usize;
                     let mut freed_bytes = 0u64;
                     let mut first_err: Option<String> = None;
+                    let mut was_permanent = false;
                     for ev in &events {
+                        if ev.mode == craft_core::model::CleanupActionMode::Permanent {
+                            was_permanent = true;
+                        }
                         if ev.success {
                             ok_count += 1;
                             freed_bytes = freed_bytes.saturating_add(ev.size_bytes);
@@ -138,10 +142,23 @@ impl CrabSpaceApp {
                             }
                         }
                     }
+                    if was_permanent
+                        && freed_bytes > 0
+                        && let Some(scan) = &mut self.state.active_scan
+                    {
+                        scan.os_used_bytes = scan.os_used_bytes.saturating_sub(freed_bytes);
+                        scan.os_available_bytes =
+                            scan.os_available_bytes.saturating_add(freed_bytes);
+                    }
                     self.state.recompute_overview_caches();
+                    let verb = if was_permanent {
+                        "Permanently deleted"
+                    } else {
+                        "Moved to Trash"
+                    };
                     let msg = if fail_count == 0 {
                         format!(
-                            "Moved {ok_count} item(s) to Trash ({} freed).",
+                            "{verb}: {ok_count} item(s) ({} freed).",
                             craft_core::format::format_bytes(freed_bytes)
                         )
                     } else if ok_count == 0 {
@@ -151,7 +168,7 @@ impl CrabSpaceApp {
                         )
                     } else {
                         format!(
-                            "Moved {ok_count} item(s) ({} freed); {fail_count} skipped ({}).",
+                            "{verb}: {ok_count} item(s) ({} freed); {fail_count} skipped ({}).",
                             craft_core::format::format_bytes(freed_bytes),
                             first_err.unwrap_or_else(|| "locked/in use".to_string())
                         )
@@ -310,19 +327,25 @@ impl CrabSpaceApp {
                     self.cleanup_cancel = Some(cancel_flag.clone());
                     self.state.cleaning = true;
                     self.state.cleanup_progress = None;
+                    let is_permanent =
+                        preview.mode == craft_core::model::CleanupActionMode::Permanent;
                     self.state.cleaning_label = format!(
-                        "Moving {} item(s) ({}) to {}...",
+                        "{} {} item(s) ({})...",
+                        if is_permanent {
+                            "Deleting"
+                        } else {
+                            "Moving to Trash:"
+                        },
                         preview.selected_count,
                         craft_core::format::format_bytes(preview.total_bytes),
-                        match preview.mode {
-                            craft_core::model::CleanupActionMode::Trash => "Trash",
-                            craft_core::model::CleanupActionMode::Permanent => "permanent delete",
-                        }
                     );
                     self.state.last_cleanup_banner = None;
                     let _ = self.worker.cmd_tx.try_send(WorkerCommand::ExecuteCleanup {
                         preview,
-                        allow_permanent_delete: self.state.config.allow_permanent_delete,
+                        // Permanent mode in the UI requires passing the explicit confirmation
+                        // checkbox in Cleanup Preview before ExecuteCleanup can be dispatched.
+                        allow_permanent_delete: is_permanent
+                            || self.state.config.allow_permanent_delete,
                         cancel_flag,
                     });
                 }

@@ -399,10 +399,8 @@ fn handle_command(
                     match res {
                         Ok(events) => {
                             let ok_count = events.iter().filter(|e| e.success).count();
-                            if let Ok(clean_db) = StorageDb::open(&db_path) {
-                                for ev in &events {
-                                    let _ = clean_db.record_cleanup_event(ev);
-                                }
+                            if let Ok(mut clean_db) = StorageDb::open(&db_path) {
+                                let _ = clean_db.record_cleanup_events_batch(&events);
                                 if let Ok(recent) = clean_db.recent_cleanup_events(30) {
                                     let _ = evt_tx.send(WorkerEvent::CleanupEventsLoaded(recent));
                                 }
