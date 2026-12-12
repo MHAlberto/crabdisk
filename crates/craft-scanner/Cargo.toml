@@ -1,0 +1,28 @@
+[package]
+name = "craft-scanner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-core.workspace = true
+craft-platform.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+crossbeam-channel.workspace = true
+notify.workspace = true
+rayon.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+craft-cleanup.workspace = true
+craft-history.workspace = true
+craft-stats.workspace = true
+craft-storage.workspace = true
+tempfile.workspace = true
+
