@@ -22,14 +22,22 @@ jobs:
         include:
           - os: windows-latest
             target_name: windows-x86_64
+            rust_target: ""
             bin_name: crabspace.exe
             archive_ext: zip
           - os: ubuntu-latest
             target_name: linux-x86_64
+            rust_target: ""
             bin_name: crabspace
             archive_ext: tar.gz
           - os: macos-latest
             target_name: macos-arm64
+            rust_target: ""
+            bin_name: crabspace
+            archive_ext: tar.gz
+          - os: macos-latest
+            target_name: macos-x86_64
+            rust_target: x86_64-apple-darwin
             bin_name: crabspace
             archive_ext: tar.gz
 
@@ -43,19 +51,27 @@ jobs:
           sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build release binary
+      - name: Build release binary (native)
+        if: matrix.rust_target == ''
         run: cargo build --release --bin crabspace
 
-      - name: Package Windows ZIP
+      - name: Build release binary (cross-target)
+        if: matrix.rust_target != ''
+        run: cargo build --release --bin crabspace --target ${{ matrix.rust_target }}
+
+      - name: Package Windows ZIP and standalone EXE
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $dir = "crabspace-${{ matrix.target_name }}"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Copy-Item "target\release\${{ matrix.bin_name }}" "$dir\"
+          Copy-Item "target\release\${{ matrix.bin_name }}" "crabspace-windows-x86_64.exe"
           Copy-Item "README.md", "LICENSE" "$dir\"
           Compress-Archive -Path "$dir\*" -DestinationPath "crabspace-${{ matrix.target_name }}.zip" -CompressionLevel Optimal
 
@@ -64,11 +80,24 @@ jobs:
         run: |
           dir="crabspace-${{ matrix.target_name }}"
           mkdir -p "$dir"
-          cp "target/release/${{ matrix.bin_name }}" "$dir/"
+          if [ -n "${{ matrix.rust_target }}" ]; then
+            bin="target/${{ matrix.rust_target }}/release/${{ matrix.bin_name }}"
+          else
+            bin="target/release/${{ matrix.bin_name }}"
+          fi
+          cp "$bin" "$dir/"
+          chmod +x "$dir/${{ matrix.bin_name }}"
           cp README.md LICENSE "$dir/"
           tar -czf "crabspace-${{ matrix.target_name }}.tar.gz" "$dir"
 
-      - name: Upload release artifact
+      - name: Upload Windows standalone EXE
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crabspace-windows-x86_64-exe
+          path: crabspace-windows-x86_64.exe
+
+      - name: Upload release archive
         uses: actions/upload-artifact@v4
         with:
           name: crabspace-${{ matrix.target_name }}
@@ -94,5 +123,20 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "CrabSpace ${{ github.ref_name }}"
           generate_release_notes: true
+          body: |
+            ## CrabSpace ${{ github.ref_name }} — Native Storage Intelligence
+
+            Zero-telemetry, local-first desktop storage analyzer built in pure Rust (`egui`/`eframe` + embedded SQLite).
+
+            ### Downloads
+            | Platform | File | Notes |
+            | --- | --- | --- |
+            | **Windows (x64) — Direct Executable** | `crabspace-windows-x86_64.exe` | Standalone `.exe`, no installer required |
+            | **Windows (x64) — Portable Bundle** | `crabspace-windows-x86_64.zip` | Includes `crabspace.exe`, `README.md`, `LICENSE` |
+            | **Linux (x64)** | `crabspace-linux-x86_64.tar.gz` | Native binary (`crabspace`) |
+            | **macOS (Apple Silicon / arm64)** | `crabspace-macos-arm64.tar.gz` | Native binary for M1/M2/M3/M4 |
+            | **macOS (Intel / x64)** | `crabspace-macos-x86_64.tar.gz` | Native binary for Intel Macs |
+            | **Checksums** | `SHA256SUMS.txt` | Verify integrity with `sha256sum -c` / `Get-FileHash` |
           files: artifacts/*
