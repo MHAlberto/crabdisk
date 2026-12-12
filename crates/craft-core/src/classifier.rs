@@ -28,6 +28,16 @@ pub fn classify_file(path: &Path) -> StorageCategory {
             _ => continue,
         };
 
+        // On Unix/macOS, Windows drive prefixes like "C:" appear as a leading Normal component.
+        // Skip them without advancing `comp_idx` so top-level folder checks remain cross-platform.
+        if comp_idx == 0
+            && seg.len() == 2
+            && seg.as_bytes()[1] == b':'
+            && seg.as_bytes()[0].is_ascii_alphabetic()
+        {
+            continue;
+        }
+
         // 1. Caches & Temp (highest precedence — return immediately)
         if seg.eq_ignore_ascii_case("temp")
             || seg.eq_ignore_ascii_case("tmp")

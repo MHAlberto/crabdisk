@@ -187,7 +187,7 @@ mod linux_impl {
                 }
             }
         }
-        apps.sort_by(|a, b| b.best_size_bytes().cmp(&a.best_size_bytes()));
+        apps.sort_by_key(|b| std::cmp::Reverse(b.best_size_bytes()));
         apps
     }
 }
