@@ -8,11 +8,11 @@
 
 [![CI](https://github.com/MHAlberto/crabdisk/actions/workflows/ci.yml/badge.svg)](https://github.com/MHAlberto/crabdisk/actions/workflows/ci.yml)
 [![Release](https://github.com/MHAlberto/crabdisk/actions/workflows/release.yml/badge.svg)](https://github.com/MHAlberto/crabdisk/releases)
-[![Website](https://github.com/MHAlberto/crabdisk/actions/workflows/pages.yml/badge.svg)](https://crabdisk.dev)
+[![Website](https://github.com/MHAlberto/crabdisk/actions/workflows/pages.yml/badge.svg)](https://mhalberto.github.io/crabdisk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org/)
 
-[Website](https://crabdisk.dev) · [Latest Release](https://github.com/MHAlberto/crabdisk/releases/latest) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://mhalberto.github.io/crabdisk) · [Latest Release](https://github.com/MHAlberto/crabdisk/releases/latest) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 <br />
 
