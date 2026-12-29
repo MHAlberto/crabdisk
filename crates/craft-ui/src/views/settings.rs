@@ -208,7 +208,158 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
 
     ui.add_space(14.0);
 
-    // 4. Safety & Privacy
+    // 4. Updates & Self-Management
+    section_panel(ui, t, "Updates & Self-Management", |ui| {
+        egui::Sides::new().show(
+            ui,
+            |ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "CrabSpace v{} ({})",
+                            craft_platform::updates::CURRENT_VERSION,
+                            state.integration.install_mode_label
+                        ))
+                        .color(t.text_primary),
+                    );
+                    let pkg_label = craft_platform::updates::UpdatePackageKind::detect()
+                        .map(|k| k.label())
+                        .unwrap_or("Manual download");
+                    ui.label(
+                        RichText::new(format!(
+                            "Package channel: {pkg_label} · Official GitHub Releases with SHA-256 verification."
+                        ))
+                        .small()
+                        .color(t.text_secondary),
+                    );
+                });
+            },
+            |ui| {
+                if ui
+                    .add_enabled(
+                        !state.update_checking && !state.update_installing,
+                        egui::Button::new(if state.update_checking {
+                            "Checking..."
+                        } else {
+                            "Check for Updates"
+                        }),
+                    )
+                    .clicked()
+                {
+                    actions.push(UiAction::CheckForUpdates);
+                }
+                if ui.button("Releases Page").clicked() {
+                    actions.push(UiAction::OpenUrl(
+                        craft_platform::updates::RELEASES_URL.to_string(),
+                    ));
+                }
+            },
+        );
+
+        ui.add_space(8.0);
+        if ui
+            .checkbox(
+                &mut state.config.check_updates_on_startup,
+                "Check GitHub Releases for updates automatically on startup (anonymous HTTPS GET, zero telemetry)",
+            )
+            .changed()
+        {
+            changed = true;
+        }
+
+        if let Some((ok, msg)) = &state.update_status_msg {
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(msg)
+                    .small()
+                    .color(if *ok { t.positive } else { t.warning }),
+            );
+        }
+
+        if let Some(upd) = state.available_update.clone() {
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(
+                        !state.update_installing,
+                        egui::Button::new(if state.update_installing {
+                            "Downloading & Verifying..."
+                        } else {
+                            "Download & Install Update"
+                        }),
+                    )
+                    .clicked()
+                {
+                    actions.push(UiAction::InstallUpdate(upd.clone()));
+                }
+                if ui.button("View Release Notes").clicked() {
+                    actions.push(UiAction::OpenUrl(upd.notes_url));
+                }
+            });
+        }
+    });
+
+    ui.add_space(14.0);
+
+    // 5. PC Installation & System Integration
+    section_panel(ui, t, "System Integration", |ui| {
+        ui.add(
+            egui::Label::new(
+                RichText::new(format!(
+                    "Executable: {}",
+                    state.integration.executable_path.display()
+                ))
+                .small()
+                .monospace()
+                .color(t.text_secondary),
+            )
+            .truncate(),
+        );
+        ui.add_space(8.0);
+
+        #[cfg(windows)]
+        {
+            let mut ctx_menu = state.integration.context_menu_enabled;
+            if ui
+                .checkbox(
+                    &mut ctx_menu,
+                    "Add \"Analyze with CrabSpace\" to Windows Explorer right-click menu (per-user, no admin)",
+                )
+                .changed()
+            {
+                actions.push(UiAction::SetContextMenu(ctx_menu));
+            }
+
+            let mut startup = state.integration.startup_enabled;
+            if ui
+                .checkbox(
+                    &mut startup,
+                    "Launch CrabSpace automatically when signing into Windows",
+                )
+                .changed()
+            {
+                actions.push(UiAction::SetStartup(startup));
+            }
+            ui.add_space(8.0);
+        }
+
+        ui.horizontal_wrapped(|ui| {
+            #[cfg(windows)]
+            if ui.button("Create Desktop Shortcut").clicked() {
+                actions.push(UiAction::CreateDesktopShortcut);
+            }
+            if ui.button("Open Data Folder").clicked() {
+                actions.push(UiAction::OpenDataFolder);
+            }
+            if ui.button("Open Recycle Bin").clicked() {
+                actions.push(UiAction::OpenSystemTrash);
+            }
+        });
+    });
+
+    ui.add_space(14.0);
+
+    // 6. Safety & Privacy
     section_panel(ui, t, "Safety & Privacy", |ui| {
         if ui
             .checkbox(

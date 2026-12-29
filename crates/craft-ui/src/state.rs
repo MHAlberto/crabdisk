@@ -6,6 +6,8 @@ use craft_core::model::{
     TrackedTarget, VolumeInfo,
 };
 use craft_history::{HistoryRange, SnapshotDiff};
+use craft_platform::integration::SystemIntegrationStatus;
+use craft_platform::updates::AvailableUpdate;
 use craft_stats::StorageAnalytics;
 use craft_storage::SnapshotSummary;
 use std::path::PathBuf;
@@ -102,6 +104,13 @@ pub enum UiAction {
     LoadTrackedSeries(TrackedTarget),
     SaveConfig(AppConfig),
     ClearAllHistory,
+    CheckForUpdates,
+    InstallUpdate(AvailableUpdate),
+    SetContextMenu(bool),
+    SetStartup(bool),
+    CreateDesktopShortcut,
+    OpenDataFolder,
+    OpenUrl(String),
 }
 
 pub struct UiState {
@@ -181,6 +190,18 @@ pub struct UiState {
     pub db_path: Option<PathBuf>,
     pub db_size_bytes: u64,
     pub confirm_clear_history: bool,
+
+    // Self-management: OS integration & auto-updates
+    pub integration: SystemIntegrationStatus,
+    pub update_checking: bool,
+    pub update_installing: bool,
+    pub available_update: Option<AvailableUpdate>,
+    pub update_status_msg: Option<(bool, String)>,
+    pub update_banner_dismissed: bool,
+
+    // Quick Command Palette (Ctrl+K)
+    pub command_palette_open: bool,
+    pub command_palette_query: String,
 }
 
 impl UiState {
@@ -242,6 +263,14 @@ impl UiState {
             db_path: None,
             db_size_bytes: 0,
             confirm_clear_history: false,
+            integration: SystemIntegrationStatus::default(),
+            update_checking: false,
+            update_installing: false,
+            available_update: None,
+            update_status_msg: None,
+            update_banner_dismissed: false,
+            command_palette_open: false,
+            command_palette_query: String::new(),
         }
     }
 

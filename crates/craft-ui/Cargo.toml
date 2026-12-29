@@ -12,6 +12,7 @@ workspace = true
 craft-core.workspace = true
 craft-cleanup.workspace = true
 craft-history.workspace = true
+craft-platform.workspace = true
 craft-stats.workspace = true
 craft-storage.workspace = true
 egui.workspace = true

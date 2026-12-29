@@ -22,6 +22,8 @@ pub struct AppConfig {
     pub auto_scan_enabled: bool,
     pub start_with_system: bool,
     pub allow_permanent_delete: bool,
+    #[serde(default)]
+    pub check_updates_on_startup: bool,
     pub last_selected_volume: Option<String>,
 }
 
@@ -40,6 +42,7 @@ impl Default for AppConfig {
             auto_scan_enabled: false,
             start_with_system: false,
             allow_permanent_delete: false,
+            check_updates_on_startup: false,
             last_selected_volume: None,
         }
     }

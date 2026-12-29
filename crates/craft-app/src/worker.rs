@@ -6,6 +6,8 @@ use craft_core::model::{
     VolumeInfo,
 };
 use craft_history::{HistoryRange, SnapshotDiff, compare_snapshots, growth_over_window};
+use craft_platform::integration::{self, SystemIntegrationStatus};
+use craft_platform::updates::{self, AvailableUpdate, UpdateCheckOutcome, UpdateInstallOutcome};
 use craft_platform::{apps, docker, fs_meta, memory, volumes};
 use craft_scanner::{
     DuplicateConfig, PortableScanner, ScanBackend, ScanControl, ScanRequest, find_duplicates,
@@ -68,6 +70,13 @@ pub enum WorkerCommand {
     },
     SaveConfig(AppConfig),
     ClearAllHistory,
+    CheckForUpdates,
+    InstallUpdate(AvailableUpdate),
+    SetContextMenu(bool),
+    SetStartup(bool),
+    CreateDesktopShortcut,
+    OpenDataFolder,
+    OpenUrl(String),
 }
 
 #[derive(Debug)]
@@ -108,6 +117,9 @@ pub enum WorkerEvent {
         series: Vec<(i64, u64)>,
     },
     HistoryCleared,
+    IntegrationUpdated(SystemIntegrationStatus),
+    UpdateCheckFinished(UpdateCheckOutcome),
+    UpdateInstallFinished(UpdateInstallOutcome),
     Status(String),
 }
 
@@ -201,6 +213,9 @@ fn handle_command(
             if let Ok(targets) = db.list_tracked_targets() {
                 let _ = evt_tx.send(WorkerEvent::TrackedTargetsLoaded(targets));
             }
+            let _ = evt_tx.send(WorkerEvent::IntegrationUpdated(
+                integration::inspect_integration(),
+            ));
         }
 
         WorkerCommand::RefreshVolumes => {
@@ -512,6 +527,87 @@ fn handle_command(
                 let _ = evt_tx.send(WorkerEvent::Status(format!("Clear history failed: {e}")));
             }
         },
+
+        WorkerCommand::CheckForUpdates => {
+            let evt_tx = evt_tx.clone();
+            let ctx = ctx.clone();
+            let _ = thread::Builder::new()
+                .name("crab-update-check".into())
+                .spawn(move || {
+                    let outcome = updates::check_for_updates();
+                    let _ = evt_tx.send(WorkerEvent::UpdateCheckFinished(outcome));
+                    ctx.request_repaint();
+                });
+        }
+
+        WorkerCommand::InstallUpdate(update) => {
+            let evt_tx = evt_tx.clone();
+            let ctx = ctx.clone();
+            let _ = thread::Builder::new()
+                .name("crab-update-install".into())
+                .spawn(move || {
+                    let outcome = updates::download_and_install(&update);
+                    let _ = evt_tx.send(WorkerEvent::UpdateInstallFinished(outcome));
+                    ctx.request_repaint();
+                });
+        }
+
+        WorkerCommand::SetContextMenu(enabled) => {
+            match integration::set_context_menu_enabled(enabled) {
+                Ok(()) => {
+                    let _ = evt_tx.send(WorkerEvent::IntegrationUpdated(
+                        integration::inspect_integration(),
+                    ));
+                    let _ = evt_tx.send(WorkerEvent::Status(if enabled {
+                        "Added \"Analyze with CrabSpace\" to Explorer context menu.".to_string()
+                    } else {
+                        "Removed Explorer context menu integration.".to_string()
+                    }));
+                }
+                Err(e) => {
+                    let _ = evt_tx.send(WorkerEvent::Status(format!("Context menu error: {e}")));
+                }
+            }
+        }
+
+        WorkerCommand::SetStartup(enabled) => match integration::set_startup_enabled(enabled) {
+            Ok(()) => {
+                let _ = evt_tx.send(WorkerEvent::IntegrationUpdated(
+                    integration::inspect_integration(),
+                ));
+                let _ = evt_tx.send(WorkerEvent::Status(if enabled {
+                    "Enabled launch at sign-in.".to_string()
+                } else {
+                    "Disabled launch at sign-in.".to_string()
+                }));
+            }
+            Err(e) => {
+                let _ = evt_tx.send(WorkerEvent::Status(format!("Startup toggle error: {e}")));
+            }
+        },
+
+        WorkerCommand::CreateDesktopShortcut => match integration::create_desktop_shortcut() {
+            Ok(()) => {
+                let _ = evt_tx.send(WorkerEvent::Status(
+                    "Created CrabSpace shortcut on Desktop.".to_string(),
+                ));
+            }
+            Err(e) => {
+                let _ = evt_tx.send(WorkerEvent::Status(format!("Desktop shortcut error: {e}")));
+            }
+        },
+
+        WorkerCommand::OpenDataFolder => {
+            if let Err(e) = integration::open_directory(&paths.data_dir) {
+                let _ = evt_tx.send(WorkerEvent::Status(format!("Cannot open data folder: {e}")));
+            }
+        }
+
+        WorkerCommand::OpenUrl(url) => {
+            if let Err(e) = integration::open_url(&url) {
+                let _ = evt_tx.send(WorkerEvent::Status(format!("Cannot open URL: {e}")));
+            }
+        }
     }
 }
 

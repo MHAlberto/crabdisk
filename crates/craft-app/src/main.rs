@@ -24,10 +24,16 @@ struct CrabSpaceApp {
 }
 
 impl CrabSpaceApp {
-    fn new(cc: &eframe::CreationContext<'_>, paths: AppPaths, config: AppConfig) -> Self {
+    fn new(
+        cc: &eframe::CreationContext<'_>,
+        paths: AppPaths,
+        config: AppConfig,
+        initial_folder: Option<std::path::PathBuf>,
+    ) -> Self {
         theme::apply_theme(&cc.egui_ctx, config.theme);
         let worker = BackendWorker::spawn(paths, cc.egui_ctx.clone());
         let _ = worker.cmd_tx.send(WorkerCommand::Bootstrap);
+        let auto_check_updates = config.check_updates_on_startup;
         let mut state = UiState::new(config);
         if let Ok(icon) = eframe::icon_data::from_png_bytes(LOGO_PNG) {
             let color_image = egui::ColorImage::from_rgba_unmultiplied(
@@ -40,13 +46,20 @@ impl CrabSpaceApp {
                 egui::TextureOptions::LINEAR,
             ));
         }
-        Self {
+        let mut app = Self {
             state,
             worker,
             active_control: None,
             cleanup_cancel: None,
             theme_applied: true,
+        };
+        if let Some(folder) = initial_folder {
+            app.dispatch_actions(vec![UiAction::ScanFolder(folder)]);
         }
+        if auto_check_updates {
+            app.dispatch_actions(vec![UiAction::CheckForUpdates]);
+        }
+        app
     }
 
     fn drain_worker_events(&mut self) {
@@ -195,6 +208,55 @@ impl CrabSpaceApp {
                     self.state.cleanup_events.clear();
                     self.state.tracked_targets.clear();
                     self.state.active_tracked_series = None;
+                }
+                WorkerEvent::IntegrationUpdated(info) => {
+                    self.state.config.start_with_system = info.startup_enabled;
+                    self.state.integration = info;
+                }
+                WorkerEvent::UpdateCheckFinished(outcome) => {
+                    self.state.update_checking = false;
+                    match outcome {
+                        craft_platform::updates::UpdateCheckOutcome::UpToDate { current } => {
+                            self.state.available_update = None;
+                            self.state.update_status_msg =
+                                Some((true, format!("CrabSpace v{current} is up to date.")));
+                        }
+                        craft_platform::updates::UpdateCheckOutcome::Available(upd) => {
+                            let msg = format!(
+                                "Update available: CrabSpace v{} ({}).",
+                                upd.version,
+                                craft_core::format::format_bytes(upd.size_bytes)
+                            );
+                            self.state.update_banner_dismissed = false;
+                            self.state.available_update = Some(upd);
+                            self.state.update_status_msg = Some((true, msg.clone()));
+                            self.state.status_message = msg;
+                        }
+                        craft_platform::updates::UpdateCheckOutcome::Error(err) => {
+                            self.state.update_status_msg = Some((false, err.clone()));
+                            self.state.status_message = err;
+                        }
+                    }
+                }
+                WorkerEvent::UpdateInstallFinished(outcome) => {
+                    self.state.update_installing = false;
+                    match outcome {
+                        craft_platform::updates::UpdateInstallOutcome::InstallerLaunched {
+                            message,
+                            ..
+                        }
+                        | craft_platform::updates::UpdateInstallOutcome::DownloadedToFolder {
+                            message,
+                            ..
+                        } => {
+                            self.state.update_status_msg = Some((true, message.clone()));
+                            self.state.status_message = message;
+                        }
+                        craft_platform::updates::UpdateInstallOutcome::Error(err) => {
+                            self.state.update_status_msg = Some((false, err.clone()));
+                            self.state.status_message = err;
+                        }
+                    }
                 }
                 WorkerEvent::Status(msg) => {
                     self.state.status_message = msg;
@@ -402,6 +464,51 @@ impl CrabSpaceApp {
                 UiAction::ClearAllHistory => {
                     let _ = self.worker.cmd_tx.try_send(WorkerCommand::ClearAllHistory);
                 }
+                UiAction::CheckForUpdates => {
+                    if !self.state.update_checking {
+                        self.state.update_checking = true;
+                        self.state.update_status_msg =
+                            Some((true, "Checking GitHub Releases...".to_string()));
+                        let _ = self.worker.cmd_tx.try_send(WorkerCommand::CheckForUpdates);
+                    }
+                }
+                UiAction::InstallUpdate(update) => {
+                    if !self.state.update_installing {
+                        self.state.update_installing = true;
+                        self.state.update_status_msg = Some((
+                            true,
+                            format!("Downloading & verifying {}...", update.asset_name),
+                        ));
+                        let _ = self
+                            .worker
+                            .cmd_tx
+                            .try_send(WorkerCommand::InstallUpdate(update));
+                    }
+                }
+                UiAction::SetContextMenu(enabled) => {
+                    let _ = self
+                        .worker
+                        .cmd_tx
+                        .try_send(WorkerCommand::SetContextMenu(enabled));
+                }
+                UiAction::SetStartup(enabled) => {
+                    let _ = self
+                        .worker
+                        .cmd_tx
+                        .try_send(WorkerCommand::SetStartup(enabled));
+                }
+                UiAction::CreateDesktopShortcut => {
+                    let _ = self
+                        .worker
+                        .cmd_tx
+                        .try_send(WorkerCommand::CreateDesktopShortcut);
+                }
+                UiAction::OpenDataFolder => {
+                    let _ = self.worker.cmd_tx.try_send(WorkerCommand::OpenDataFolder);
+                }
+                UiAction::OpenUrl(url) => {
+                    let _ = self.worker.cmd_tx.try_send(WorkerCommand::OpenUrl(url));
+                }
             }
         }
     }
@@ -549,9 +656,21 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
+    let initial_folder = std::env::args_os()
+        .nth(1)
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_dir());
+
     eframe::run_native(
         APPLICATION_NAME,
         options,
-        Box::new(move |cc| Ok(Box::new(CrabSpaceApp::new(cc, paths, config)))),
+        Box::new(move |cc| {
+            Ok(Box::new(CrabSpaceApp::new(
+                cc,
+                paths,
+                config,
+                initial_folder,
+            )))
+        }),
     )
 }

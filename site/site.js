@@ -72,24 +72,24 @@
   const platform = (navigator.platform || "").toLowerCase();
   let detected = {
     id: "windows",
-    label: "Download for Windows (.exe)",
-    url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-windows-x86_64.exe",
-    note: "Detected Windows · Standalone crabspace-windows-x86_64.exe (11.3 MB) — no installer required."
+    label: "Download Windows Installer (.exe)",
+    url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.3.0/CrabSpace-0.3.0-windows-x86_64-setup.exe",
+    note: "Detected Windows · Full per-user installer (Start Menu, Desktop & Explorer context menu) — no admin required."
   };
 
   if (ua.includes("mac") || platform.includes("mac")) {
     detected = {
       id: "macos-arm64",
-      label: "Download for macOS (Apple Silicon)",
-      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-macos-arm64.tar.gz",
-      note: "Detected macOS · Apple Silicon tar.gz (4.6 MB). Intel Macs can grab macos-x86_64 on the Download page."
+      label: "Download macOS Universal (.dmg)",
+      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.3.0/CrabSpace-0.3.0-macos-universal.dmg",
+      note: "Detected macOS · Universal Disk Image (Apple Silicon + Intel) — drag CrabSpace.app to Applications."
     };
   } else if (ua.includes("linux") && !ua.includes("android")) {
     detected = {
       id: "linux",
-      label: "Download for Linux (x86_64)",
-      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.2.0/crabspace-linux-x86_64.tar.gz",
-      note: "Detected Linux · Native x86_64 tar.gz (6.4 MB)."
+      label: "Download Linux Package (.deb)",
+      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.3.0/CrabSpace-0.3.0-linux-x86_64.deb",
+      note: "Detected Linux · Debian/Ubuntu .deb package with desktop icon & launcher (portable tar.gz also available)."
     };
   }
 

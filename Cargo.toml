@@ -14,7 +14,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -52,13 +52,14 @@ chrono = { version = "0.4", features = ["serde"] }
 crossbeam-channel = "0.5"
 rayon = "1.11"
 walkdir = "2.5"
-jwalk = "0.8"
 sysinfo = "0.38"
 notify = "8.2"
 blake3 = "1.8"
 trash = "5.4"
 directories = "6.0"
 tempfile = "3.27"
+semver = "1.0"
+sha2 = "0.10"
 
 [profile.release]
 opt-level = 3

@@ -13,6 +13,7 @@ pub struct DesignTokens {
     pub hover: Color32,
     pub hairline: Color32,
     pub accent: Color32,
+    pub brand: Color32,
     pub positive: Color32,
     pub warning: Color32,
     pub danger: Color32,
@@ -29,6 +30,7 @@ pub fn tokens(mode: ThemeMode) -> DesignTokens {
             hover: Color32::from_rgb(0xEE, 0xEE, 0xEE),
             hairline: Color32::from_rgb(0xE4, 0xE4, 0xE4),
             accent: Color32::from_rgb(0x35, 0x5D, 0x9D),
+            brand: Color32::from_rgb(0xD9, 0x52, 0x1E),
             positive: Color32::from_rgb(0x2E, 0x7D, 0x52),
             warning: Color32::from_rgb(0xB3, 0x6B, 0x1E),
             danger: Color32::from_rgb(0xB9, 0x38, 0x38),
@@ -42,6 +44,7 @@ pub fn tokens(mode: ThemeMode) -> DesignTokens {
             hover: Color32::from_rgb(0x28, 0x28, 0x28),
             hairline: Color32::from_rgb(0x2A, 0x2A, 0x2A),
             accent: Color32::from_rgb(0x7B, 0xA4, 0xDB),
+            brand: Color32::from_rgb(0xE8, 0x62, 0x2B),
             positive: Color32::from_rgb(0x52, 0xA8, 0x78),
             warning: Color32::from_rgb(0xD4, 0x94, 0x45),
             danger: Color32::from_rgb(0xD9, 0x5E, 0x5E),
@@ -121,28 +124,29 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
 
     visuals.widgets.inactive.bg_fill = t.bg_secondary;
     visuals.widgets.inactive.weak_bg_fill = t.bg_secondary;
-    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, t.hairline);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, t.text_primary);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(4);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.hovered.bg_fill = t.hover;
     visuals.widgets.hovered.weak_bg_fill = t.hover;
-    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, t.hairline);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, t.text_primary);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(4);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.active.bg_fill = t.selected;
     visuals.widgets.active.weak_bg_fill = t.selected;
-    visuals.widgets.active.bg_stroke = Stroke::NONE;
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, t.accent);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, t.text_primary);
-    visuals.widgets.active.corner_radius = CornerRadius::same(4);
+    visuals.widgets.active.corner_radius = CornerRadius::same(6);
 
     ctx.set_theme(egui_theme);
     ctx.set_visuals_of(egui_theme, visuals);
     ctx.style_mut_of(egui_theme, |style| {
         style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-        style.spacing.button_padding = egui::vec2(10.0, 6.0);
-        style.spacing.interact_size.y = 28.0;
+        style.spacing.scroll.fade.strength = 0.0;
+        style.spacing.button_padding = egui::vec2(11.0, 6.5);
+        style.spacing.interact_size.y = 29.0;
         style.animation_time = 0.14;
         style
             .text_styles
