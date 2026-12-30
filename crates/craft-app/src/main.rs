@@ -30,6 +30,7 @@ impl CrabSpaceApp {
         config: AppConfig,
         initial_folder: Option<std::path::PathBuf>,
     ) -> Self {
+        theme::install_fonts(&cc.egui_ctx);
         theme::apply_theme(&cc.egui_ctx, config.theme);
         let worker = BackendWorker::spawn(paths, cc.egui_ctx.clone());
         let _ = worker.cmd_tx.send(WorkerCommand::Bootstrap);

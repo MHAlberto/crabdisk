@@ -73,7 +73,7 @@
   let detected = {
     id: "windows",
     label: "Download Windows Installer (.exe)",
-    url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.3.0/CrabSpace-0.3.0-windows-x86_64-setup.exe",
+    url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.4.0/CrabSpace-0.4.0-windows-x86_64-setup.exe",
     note: "Detected Windows · Full per-user installer (Start Menu, Desktop & Explorer context menu) — no admin required."
   };
 
@@ -81,14 +81,14 @@
     detected = {
       id: "macos-arm64",
       label: "Download macOS Universal (.dmg)",
-      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.3.0/CrabSpace-0.3.0-macos-universal.dmg",
+      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.4.0/CrabSpace-0.4.0-macos-universal.dmg",
       note: "Detected macOS · Universal Disk Image (Apple Silicon + Intel) — drag CrabSpace.app to Applications."
     };
   } else if (ua.includes("linux") && !ua.includes("android")) {
     detected = {
       id: "linux",
       label: "Download Linux Package (.deb)",
-      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.3.0/CrabSpace-0.3.0-linux-x86_64.deb",
+      url: "https://github.com/MHAlberto/crabdisk/releases/download/v0.4.0/CrabSpace-0.4.0-linux-x86_64.deb",
       note: "Detected Linux · Debian/Ubuntu .deb package with desktop icon & launcher (portable tar.gz also available)."
     };
   }

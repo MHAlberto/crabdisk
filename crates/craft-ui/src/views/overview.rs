@@ -95,12 +95,20 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
         (0, 0, 0, 0.0)
     };
 
+    let used_color = if ratio >= 0.90 {
+        t.danger
+    } else if ratio >= 0.75 {
+        t.warning
+    } else {
+        t.text_primary
+    };
     ui.columns(4, |cols| {
         metric_block(&mut cols[0], "Total Capacity", &format_bytes(total), t);
-        metric_block(
+        metric_block_colored(
             &mut cols[1],
             "Used Space",
             &format!("{} ({})", format_bytes(used), format_percent(ratio)),
+            used_color,
             t,
         );
         metric_block(&mut cols[2], "Available", &format_bytes(available), t);
@@ -281,6 +289,12 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
             );
             cols[0].add_space(8.0);
             let t0 = state.snapshots[0].captured_at as f64;
+            let t_last = state
+                .snapshots
+                .last()
+                .map(|s| s.captured_at as f64)
+                .unwrap_or(t0);
+            let span_days = ((t_last - t0) / 86_400.0).max(0.0);
             let pts: PlotPoints = state
                 .snapshots
                 .iter()
@@ -297,8 +311,18 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                 .allow_zoom(false)
                 .allow_scroll(false)
                 .show_axes([true, true])
-                .x_axis_label("Days")
-                .y_axis_label("GB")
+                .x_axis_formatter(move |mark, _range| {
+                    super::history::format_axis_date(t0, mark.value, span_days)
+                })
+                .y_axis_formatter(|mark, _range| format!("{:.0} GB", mark.value))
+                .label_formatter(move |pos| match pos {
+                    egui_plot::HoverPosition::NearDataPoint { position, .. } => {
+                        let ts =
+                            super::history::format_axis_date(t0, position.x, span_days.min(1.0));
+                        Some(format!("{ts}\n{:.2} GB", position.y))
+                    }
+                    _ => None,
+                })
                 .show(&mut cols[0], |plot_ui| {
                     plot_ui.line(line);
                 });
@@ -753,6 +777,16 @@ fn render_segmented_bar(ui: &mut egui::Ui, state: &mut UiState, total: u64, avai
 }
 
 fn metric_block(ui: &mut egui::Ui, label: &str, value: &str, t: theme::DesignTokens) {
+    metric_block_colored(ui, label, value, t.text_primary, t);
+}
+
+fn metric_block_colored(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &str,
+    color: egui::Color32,
+    t: theme::DesignTokens,
+) {
     ui.vertical(|ui| {
         ui.label(RichText::new(label).small().color(t.text_secondary));
         ui.add_space(2.0);
@@ -762,7 +796,7 @@ fn metric_block(ui: &mut egui::Ui, label: &str, value: &str, t: theme::DesignTok
                     .size(16.5)
                     .monospace()
                     .strong()
-                    .color(t.text_primary),
+                    .color(color),
             )
             .truncate(),
         );

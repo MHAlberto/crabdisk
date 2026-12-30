@@ -2,6 +2,32 @@ use craft_core::config::ThemeMode;
 use craft_core::model::StorageCategory;
 use egui::{Color32, CornerRadius, FontId, Stroke, TextStyle};
 
+const INTER_FONT: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+const IBM_PLEX_MONO_FONT: &[u8] = include_bytes!("../../../assets/fonts/ibmplexmono.ttf");
+
+/// Installs embedded OFL typography (Inter for UI, IBM Plex Mono for tabular numbers & paths)
+/// while keeping egui's default fonts as fallback for full Unicode coverage.
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut defs = egui::FontDefinitions::default();
+    defs.font_data.insert(
+        "Inter".to_owned(),
+        egui::FontData::from_static(INTER_FONT).into(),
+    );
+    defs.font_data.insert(
+        "IBMPlexMono".to_owned(),
+        egui::FontData::from_static(IBM_PLEX_MONO_FONT).into(),
+    );
+
+    if let Some(prop) = defs.families.get_mut(&egui::FontFamily::Proportional) {
+        prop.insert(0, "Inter".to_owned());
+    }
+    if let Some(mono) = defs.families.get_mut(&egui::FontFamily::Monospace) {
+        mono.insert(0, "IBMPlexMono".to_owned());
+    }
+
+    ctx.set_fonts(defs);
+}
+
 /// Centralized design tokens aligned with Craft PDF's minimalist flat aesthetic.
 #[derive(Debug, Clone, Copy)]
 pub struct DesignTokens {

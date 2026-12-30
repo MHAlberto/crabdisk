@@ -56,6 +56,7 @@ Section "CrabSpace (Required)" SecCore
   File "${APP_BIN}"
   File "..\..\README.md"
   File "..\..\LICENSE"
+  File "..\..\assets\fonts\*.txt"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -116,6 +117,8 @@ Section "Uninstall"
   Delete "$INSTDIR\crabspace.exe"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\Inter-OFL.txt"
+  Delete "$INSTDIR\ibmplexmono-OFL.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

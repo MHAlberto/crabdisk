@@ -26,17 +26,14 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
     );
     ui.add_space(16.0);
 
-    let mut projects = state
+    let scan_projects: &[craft_core::model::DevProject] = state
         .active_scan
         .as_ref()
-        .map(|s| s.dev_projects.clone())
-        .unwrap_or_default();
+        .map(|s| s.dev_projects.as_slice())
+        .unwrap_or(&[]);
+    let docker_ref = state.docker_project.as_ref();
 
-    if let Some(docker) = &state.docker_project {
-        projects.insert(0, docker.clone());
-    }
-
-    if projects.is_empty() {
+    if scan_projects.is_empty() && docker_ref.is_none() {
         ui.label(
             RichText::new(
                 "No development projects detected in the current scan. Scan your projects workspace folder to analyze Rust, JS/TS, Python, CMake, Gradle, Git, and caches.",
@@ -46,12 +43,20 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
         return;
     }
 
-    let total_artifacts: u64 = projects.iter().map(|p| p.artifact_bytes).sum();
-    let total_source: u64 = projects.iter().map(|p| p.source_bytes).sum();
+    let project_count = scan_projects.len() + usize::from(docker_ref.is_some());
+    let total_artifacts: u64 = docker_ref
+        .into_iter()
+        .chain(scan_projects.iter())
+        .map(|p| p.artifact_bytes)
+        .sum();
+    let total_source: u64 = docker_ref
+        .into_iter()
+        .chain(scan_projects.iter())
+        .map(|p| p.source_bytes)
+        .sum();
     ui.label(
         RichText::new(format!(
-            "{} projects/caches · Source: {} · Artifacts & Dependencies: {}",
-            projects.len(),
+            "{project_count} projects/caches · Source: {} · Artifacts & Dependencies: {}",
             format_bytes(total_source),
             format_bytes(total_artifacts)
         ))
@@ -61,7 +66,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
     );
     ui.add_space(16.0);
 
-    for proj in projects {
+    let mut stage_artifact: Option<(String, std::path::PathBuf, u64)> = None;
+
+    for proj in docker_ref.into_iter().chain(scan_projects.iter()) {
         ui.horizontal(|ui| {
             ui.label(RichText::new(&proj.name).strong().color(t.text_primary));
             ui.label(
@@ -138,25 +145,8 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                         && !is_virtual
                         && ui.small_button("Stage for Cleanup").clicked()
                     {
-                        let id = format!("dev::{}", art.path.display());
-                        if let Some(existing) =
-                            state.cleanup_candidates.iter_mut().find(|c| c.id == id)
-                        {
-                            existing.selected = true;
-                        } else {
-                            state.cleanup_candidates.push(CleanupCandidate {
-                                id,
-                                path: art.path.clone(),
-                                size_bytes: art.size_bytes,
-                                category: CleanupCategory::OldBuilds,
-                                risk: RiskLevel::LowRisk,
-                                evidence: format!("Regenerable artifact from {}", proj.name),
-                                modified_at: None,
-                                is_dir: true,
-                                selected: true,
-                            });
-                        }
-                        state.nav = NavSection::Cleanup;
+                        stage_artifact =
+                            Some((proj.name.clone(), art.path.clone(), art.size_bytes));
                     }
                     if !is_virtual && ui.small_button("Reveal").clicked() {
                         actions.push(UiAction::RevealInFileManager(art.path.clone()));
@@ -166,5 +156,26 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
         }
 
         ui.add_space(16.0);
+    }
+
+    if let Some((proj_name, art_path, art_size)) = stage_artifact {
+        let id = format!("dev::{}", art_path.display());
+        if let Some(existing) = state.cleanup_candidates.iter_mut().find(|c| c.id == id) {
+            existing.selected = true;
+        } else {
+            state.cleanup_candidates.push(CleanupCandidate {
+                id,
+                path: art_path,
+                size_bytes: art_size,
+                category: CleanupCategory::OldBuilds,
+                risk: RiskLevel::LowRisk,
+                evidence: format!("Regenerable artifact from {proj_name}"),
+                modified_at: None,
+                is_dir: true,
+                selected: true,
+            });
+            state.recompute_overview_caches();
+        }
+        state.nav = NavSection::Cleanup;
     }
 }

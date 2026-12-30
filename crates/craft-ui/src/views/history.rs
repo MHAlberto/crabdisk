@@ -37,6 +37,12 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
     // Historical Chart with 7d/30d Moving Average & Anomalies
     if state.snapshots.len() >= 2 {
         let t0 = state.snapshots[0].captured_at as f64;
+        let t_last = state
+            .snapshots
+            .last()
+            .map(|s| s.captured_at as f64)
+            .unwrap_or(t0);
+        let span_days = ((t_last - t0) / 86_400.0).max(0.0);
         let used_pts: PlotPoints = state
             .snapshots
             .iter()
@@ -77,10 +83,25 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
             .collect();
 
         Plot::new("history-main-plot")
-            .height(220.0)
+            .height(225.0)
             .legend(Legend::default())
-            .x_axis_label("Elapsed Days")
-            .y_axis_label("Used Storage (GB)")
+            .x_axis_formatter(move |mark, _range| format_axis_date(t0, mark.value, span_days))
+            .y_axis_formatter(|mark, _range| format!("{:.1} GB", mark.value))
+            .label_formatter(move |pos| match pos {
+                egui_plot::HoverPosition::NearDataPoint {
+                    plot_name,
+                    position,
+                    ..
+                } => {
+                    let ts = format_axis_date(t0, position.x, span_days.min(1.0));
+                    if plot_name.is_empty() {
+                        Some(format!("{ts}\n{:.2} GB", position.y))
+                    } else {
+                        Some(format!("{plot_name}\n{ts} · {:.2} GB", position.y))
+                    }
+                }
+                _ => None,
+            })
             .show(ui, |plot_ui| {
                 plot_ui.line(
                     Line::new("Observed Used", used_pts)
@@ -252,6 +273,10 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
 
             ui.add_space(10.0);
             ui.columns(2, |cols| {
+                let left_col_w = (cols[0].available_width() - 12.0).max(180.0);
+                let delta_w = 82.0;
+                let left_label_w = (left_col_w - delta_w - 8.0).max(90.0);
+
                 cols[0].label(
                     RichText::new("Growing Folders")
                         .small()
@@ -260,31 +285,42 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                 );
                 cols[0].add_space(4.0);
                 for f in diff.growing_folders.iter().take(8) {
-                    egui::Sides::new().show(
-                        &mut cols[0],
-                        |ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(f.path.display().to_string())
+                    cols[0].horizontal(|ui| {
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(left_label_w, 18.0),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.set_max_width(left_label_w);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(f.path.display().to_string())
+                                            .small()
+                                            .monospace()
+                                            .color(t.text_secondary),
+                                    )
+                                    .truncate(),
+                                )
+                                .on_hover_text(f.path.display().to_string());
+                            },
+                        );
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(delta_w, 18.0),
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                ui.label(
+                                    RichText::new(format_signed_bytes(f.delta_bytes))
                                         .small()
                                         .monospace()
-                                        .color(t.text_secondary),
-                                )
-                                .truncate(),
-                            )
-                            .on_hover_text(f.path.display().to_string());
-                        },
-                        |ui| {
-                            ui.label(
-                                RichText::new(format_signed_bytes(f.delta_bytes))
-                                    .small()
-                                    .monospace()
-                                    .color(t.warning),
-                            );
-                        },
-                    );
+                                        .color(t.warning),
+                                );
+                            },
+                        );
+                    });
                     cols[0].add_space(3.0);
                 }
+
+                let right_col_w = (cols[1].available_width() - 8.0).max(180.0);
+                let right_label_w = (right_col_w - delta_w - 8.0).max(90.0);
 
                 cols[1].label(
                     RichText::new("Category Deltas")
@@ -294,31 +330,39 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                 );
                 cols[1].add_space(4.0);
                 for c in diff.category_deltas.iter().take(8) {
-                    egui::Sides::new().show(
-                        &mut cols[1],
-                        |ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(c.category.label())
+                    cols[1].horizontal(|ui| {
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(right_label_w, 18.0),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.set_max_width(right_label_w);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(c.category.label())
+                                            .small()
+                                            .color(t.text_primary),
+                                    )
+                                    .truncate(),
+                                );
+                            },
+                        );
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(delta_w, 18.0),
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                ui.label(
+                                    RichText::new(format_signed_bytes(c.delta_bytes))
                                         .small()
-                                        .color(t.text_primary),
-                                )
-                                .truncate(),
-                            );
-                        },
-                        |ui| {
-                            ui.label(
-                                RichText::new(format_signed_bytes(c.delta_bytes))
-                                    .small()
-                                    .monospace()
-                                    .color(if c.delta_bytes > 0 {
-                                        t.warning
-                                    } else {
-                                        t.positive
-                                    }),
-                            );
-                        },
-                    );
+                                        .monospace()
+                                        .color(if c.delta_bytes > 0 {
+                                            t.warning
+                                        } else {
+                                            t.positive
+                                        }),
+                                );
+                            },
+                        );
+                    });
                     cols[1].add_space(3.0);
                 }
             });
@@ -385,4 +429,17 @@ fn stat_cell(ui: &mut egui::Ui, label: &str, value: &str, t: theme::DesignTokens
                 .color(t.text_primary),
         );
     });
+}
+
+pub(crate) fn format_axis_date(base_ts: f64, days_offset: f64, span_days: f64) -> String {
+    let ts = (base_ts + days_offset * 86_400.0).round() as i64;
+    let Some(dt_utc) = chrono::DateTime::from_timestamp(ts, 0) else {
+        return format!("{days_offset:.1}d");
+    };
+    let local = dt_utc.with_timezone(&chrono::Local);
+    if span_days < 2.0 {
+        local.format("%b %d %H:%M").to_string()
+    } else {
+        local.format("%b %d").to_string()
+    }
 }

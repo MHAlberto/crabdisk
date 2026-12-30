@@ -1,5 +1,5 @@
 use crate::artwork;
-use crate::state::{UiAction, UiState};
+use crate::state::{CleanupFilterKey, UiAction, UiState};
 use crate::theme;
 use craft_cleanup::preview_cleanup;
 use craft_core::format::{format_bytes, format_count, format_timestamp};
@@ -375,24 +375,35 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
         ui.add_space(10.0);
     }
 
-    let risk_filter = state.cleanup_risk_filter;
-    let cat_filter = state.cleanup_category_filter;
-    let search_q = state.cleanup_search.trim().to_ascii_lowercase();
-    let visible_indices: Vec<usize> = state
-        .cleanup_candidates
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| {
-            risk_filter.is_none_or(|rf| c.risk == rf)
-                && cat_filter.is_none_or(|cf| c.category == cf)
-                && (search_q.is_empty()
-                    || c.path
-                        .to_string_lossy()
-                        .to_ascii_lowercase()
-                        .contains(&search_q))
-        })
-        .map(|(i, _)| i)
-        .collect();
+    let filter_key = CleanupFilterKey {
+        generation: state.data_generation,
+        candidate_len: state.cleanup_candidates.len(),
+        risk: state.cleanup_risk_filter,
+        category: state.cleanup_category_filter,
+        search: state.cleanup_search.trim().to_ascii_lowercase(),
+    };
+    if state.cleanup_cache_key.as_ref() != Some(&filter_key) {
+        let risk_filter = filter_key.risk;
+        let cat_filter = filter_key.category;
+        let search_q = &filter_key.search;
+        state.cached_cleanup_indices = state
+            .cleanup_candidates
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                risk_filter.is_none_or(|rf| c.risk == rf)
+                    && cat_filter.is_none_or(|cf| c.category == cf)
+                    && (search_q.is_empty()
+                        || c.path
+                            .to_string_lossy()
+                            .to_ascii_lowercase()
+                            .contains(search_q))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        state.cleanup_cache_key = Some(filter_key);
+    }
+    let visible_indices = std::mem::take(&mut state.cached_cleanup_indices);
 
     ui.label(
         RichText::new(format!(
@@ -498,6 +509,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                 }
             });
     }
+    state.cached_cleanup_indices = visible_indices;
 
     // Compact Audit Log (Step 9)
     if !state.cleanup_events.is_empty() {

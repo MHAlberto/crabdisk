@@ -58,16 +58,12 @@ pub fn analyze_series(points: &[TimePoint], total_capacity_bytes: u64) -> Storag
     let mut sorted = points.to_vec();
     sorted.sort_by_key(|p| p.timestamp_secs);
 
-    let absolute_change = if sorted.len() >= 2 {
-        Some(sorted.last().unwrap().bytes as i64 - sorted.first().unwrap().bytes as i64)
-    } else {
-        None
-    };
-
-    let percent_change = if sorted.len() >= 2 {
-        percent_delta(sorted.first().unwrap().bytes, sorted.last().unwrap().bytes)
-    } else {
-        None
+    let (absolute_change, percent_change) = match (sorted.first(), sorted.last()) {
+        (Some(first), Some(last)) if sorted.len() >= 2 => (
+            Some(last.bytes as i64 - first.bytes as i64),
+            percent_delta(first.bytes, last.bytes),
+        ),
+        _ => (None, None),
     };
 
     let deltas: Vec<f64> = sorted

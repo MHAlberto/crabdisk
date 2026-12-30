@@ -45,10 +45,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
     }
 
     let query = state.apps_search.trim().to_ascii_lowercase();
-    let filtered: Vec<_> = state
+    let filtered_indices: Vec<usize> = state
         .installed_apps
         .iter()
-        .filter(|app| {
+        .enumerate()
+        .filter(|(_, app)| {
             query.is_empty()
                 || app.name.to_ascii_lowercase().contains(&query)
                 || app
@@ -56,10 +57,10 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                     .as_deref()
                     .is_some_and(|p| p.to_ascii_lowercase().contains(&query))
         })
-        .cloned()
+        .map(|(i, _)| i)
         .collect();
 
-    if filtered.is_empty() {
+    if filtered_indices.is_empty() {
         ui.label(RichText::new("No matching applications found.").color(t.text_secondary));
         return;
     }
@@ -68,9 +69,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
     egui::ScrollArea::vertical()
         .id_salt("apps-virtual-list")
         .max_height((ui.available_height() - 16.0).max(300.0))
-        .show_rows(ui, row_h, filtered.len(), |ui, range| {
-            for idx in range {
-                let app = &filtered[idx];
+        .show_rows(ui, row_h, filtered_indices.len(), |ui, range| {
+            for pos in range {
+                let app = &state.installed_apps[filtered_indices[pos]];
                 ui.horizontal(|ui| {
                     ui.set_height(row_h);
                     ui.allocate_ui(Vec2::new(260.0, row_h), |ui| {

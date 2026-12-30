@@ -39,9 +39,20 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
         return;
     }
 
-    let volumes = state.volumes.clone();
-    for vol in volumes {
+    let mut select_vol: Option<String> = None;
+    let mut analyze_vol: Option<String> = None;
+
+    for vol in &state.volumes {
         let selected = state.selected_volume_id.as_deref() == Some(vol.stable_id.as_str());
+        let usage = vol.usage_ratio();
+        let bar_color = if usage >= 0.90 {
+            t.danger
+        } else if usage >= 0.75 {
+            t.warning
+        } else {
+            t.accent
+        };
+
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
@@ -85,16 +96,16 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
 
                 ui.add_space(6.0);
 
-                // Minimalist proportional bar
+                // Minimalist proportional bar with semantic threshold color
                 let bar_w = (ui.available_width() - 160.0).max(120.0);
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(bar_w, 8.0), Sense::hover());
                 ui.painter()
                     .rect_filled(rect, CornerRadius::same(2), t.bg_secondary);
-                let fill_w = (vol.usage_ratio() as f32 * bar_w).clamp(0.0, bar_w);
+                let fill_w = (usage as f32 * bar_w).clamp(0.0, bar_w);
                 ui.painter().rect_filled(
                     Rect::from_min_max(rect.min, Pos2::new(rect.left() + fill_w, rect.bottom())),
                     CornerRadius::same(2),
-                    t.accent,
+                    bar_color,
                 );
 
                 ui.add_space(4.0);
@@ -103,7 +114,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                         "{} used of {} ({}) · {} available",
                         format_bytes(vol.used_bytes),
                         format_bytes(vol.total_bytes),
-                        format_percent(vol.usage_ratio()),
+                        format_percent(usage),
                         format_bytes(vol.available_bytes)
                     ))
                     .small()
@@ -117,19 +128,25 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
                     .add_enabled(!state.scanning, egui::Button::new("Analyze"))
                     .clicked()
                 {
-                    state.selected_volume_id = Some(vol.stable_id.clone());
-                    actions.push(UiAction::ScanVolume(vol.stable_id.clone()));
+                    analyze_vol = Some(vol.stable_id.clone());
                 }
                 if ui.button("Select").clicked() {
-                    state.selected_volume_id = Some(vol.stable_id.clone());
-                    actions.push(UiAction::RefreshHistory {
-                        volume_id: vol.stable_id.clone(),
-                        range: state.history_range,
-                    });
+                    select_vol = Some(vol.stable_id.clone());
                 }
             });
         });
 
         ui.add_space(18.0);
+    }
+
+    if let Some(vid) = analyze_vol {
+        state.selected_volume_id = Some(vid.clone());
+        actions.push(UiAction::ScanVolume(vid));
+    } else if let Some(vid) = select_vol {
+        state.selected_volume_id = Some(vid.clone());
+        actions.push(UiAction::RefreshHistory {
+            volume_id: vid,
+            range: state.history_range,
+        });
     }
 }

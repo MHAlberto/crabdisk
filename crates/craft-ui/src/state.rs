@@ -67,6 +67,39 @@ pub enum ExplorerSort {
     ModifiedDesc,
 }
 
+/// Cached Explorer row (avoids rebuilding & sorting rows every frame).
+#[derive(Debug, Clone)]
+pub struct ExplorerRow {
+    pub name: String,
+    pub path: PathBuf,
+    pub logical_size: u64,
+    pub allocated_size: u64,
+    pub file_count: u64,
+    pub dir_count: u64,
+    pub modified_at: Option<i64>,
+    pub historical_delta: Option<i64>,
+    pub category: StorageCategory,
+    pub is_dir: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExplorerCacheKey {
+    pub generation: u64,
+    pub path: Vec<String>,
+    pub search: String,
+    pub sort: ExplorerSort,
+    pub category: Option<StorageCategory>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CleanupFilterKey {
+    pub generation: u64,
+    pub candidate_len: usize,
+    pub risk: Option<RiskLevel>,
+    pub category: Option<craft_core::model::CleanupCategory>,
+    pub search: String,
+}
+
 /// Actions emitted by the pure UI layer to be executed asynchronously by `craft-app`.
 #[derive(Debug, Clone)]
 pub enum UiAction {
@@ -181,10 +214,15 @@ pub struct UiState {
     // Overview Category Inspector (clicking "Other", "Applications", etc.)
     pub inspected_category: Option<StorageCategory>,
 
-    // Precomputed Overview caches (rebuilt only on scan/cleanup completion for 60+ FPS)
+    // Precomputed Overview & view caches (rebuilt only when inputs change for 60+ FPS)
+    pub data_generation: u64,
     pub cached_segments: Vec<(StorageCategory, u64)>,
     pub cached_top_extensions: Vec<(String, u64, StorageCategory)>,
     pub cached_recoverable_bytes: u64,
+    pub explorer_cache_key: Option<ExplorerCacheKey>,
+    pub cached_explorer_rows: Vec<ExplorerRow>,
+    pub cleanup_cache_key: Option<CleanupFilterKey>,
+    pub cached_cleanup_indices: Vec<usize>,
 
     // Settings metadata & confirmations
     pub db_path: Option<PathBuf>,
@@ -257,9 +295,14 @@ impl UiState {
             cleanup_progress: None,
             last_cleanup_banner: None,
             inspected_category: None,
+            data_generation: 0,
             cached_segments: Vec::new(),
             cached_top_extensions: Vec::new(),
             cached_recoverable_bytes: 0,
+            explorer_cache_key: None,
+            cached_explorer_rows: Vec::new(),
+            cleanup_cache_key: None,
+            cached_cleanup_indices: Vec::new(),
             db_path: None,
             db_size_bytes: 0,
             confirm_clear_history: false,
@@ -290,6 +333,9 @@ impl UiState {
     /// Recomputes lightweight Overview display caches once after a scan or cleanup completes,
     /// eliminating per-frame sorting, hashing, and tree cloning.
     pub fn recompute_overview_caches(&mut self) {
+        self.data_generation = self.data_generation.wrapping_add(1);
+        self.explorer_cache_key = None;
+        self.cleanup_cache_key = None;
         self.cached_recoverable_bytes = self.cleanup_candidates.iter().map(|c| c.size_bytes).sum();
 
         if let Some(scan) = &self.active_scan {

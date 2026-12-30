@@ -1,25 +1,13 @@
-use crate::state::{ExplorerMode, ExplorerSort, UiAction, UiState};
+use crate::state::{
+    ExplorerCacheKey, ExplorerMode, ExplorerRow as RowItem, ExplorerSort, UiAction, UiState,
+};
 use crate::theme;
 use crate::treemap::{TreemapInput, layout_squarified};
 use craft_core::format::{
     format_bytes, format_count, format_percent, format_signed_bytes, format_timestamp,
 };
-use craft_core::model::{DirNode, StorageCategory};
+use craft_core::model::DirNode;
 use egui::{CornerRadius, Pos2, Rect, RichText, Sense, Vec2};
-use std::path::PathBuf;
-
-struct RowItem {
-    name: String,
-    path: PathBuf,
-    logical_size: u64,
-    allocated_size: u64,
-    file_count: u64,
-    dir_count: u64,
-    modified_at: Option<i64>,
-    historical_delta: Option<i64>,
-    category: StorageCategory,
-    is_dir: bool,
-}
 
 pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction>) {
     let t = theme::tokens(state.config.theme);
@@ -127,73 +115,88 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState, actions: &mut Vec<UiAction
 
     ui.add_space(12.0);
 
-    // Build rows from current_node
-    let query = state.explorer_search.trim().to_ascii_lowercase();
-    let cat_filter = state.explorer_category_filter;
-    let mut rows: Vec<RowItem> =
-        Vec::with_capacity(current_node.children.len() + current_node.direct_files.len());
+    // Recompute sorted/filtered rows ONLY when scan, path, search, sort, or category changes.
+    let cache_key = ExplorerCacheKey {
+        generation: state.data_generation,
+        path: state.explorer_path.clone(),
+        search: state.explorer_search.trim().to_ascii_lowercase(),
+        sort: state.explorer_sort,
+        category: state.explorer_category_filter,
+    };
 
-    for child in &current_node.children {
-        if !query.is_empty() && !child.name.to_ascii_lowercase().contains(&query) {
-            continue;
+    if state.explorer_cache_key.as_ref() != Some(&cache_key) {
+        let query = &cache_key.search;
+        let cat_filter = cache_key.category;
+        let mut rows: Vec<RowItem> =
+            Vec::with_capacity(current_node.children.len() + current_node.direct_files.len());
+
+        for child in &current_node.children {
+            if !query.is_empty() && !child.name.to_ascii_lowercase().contains(query) {
+                continue;
+            }
+            if let Some(cf) = cat_filter
+                && child.dominant_category != cf
+            {
+                continue;
+            }
+            rows.push(RowItem {
+                name: child.name.clone(),
+                path: child.path.clone(),
+                logical_size: child.logical_size,
+                allocated_size: child.allocated_size,
+                file_count: child.file_count,
+                dir_count: child.dir_count,
+                modified_at: child.modified_at,
+                historical_delta: child.historical_delta,
+                category: child.dominant_category,
+                is_dir: true,
+            });
         }
-        if let Some(cf) = cat_filter
-            && child.dominant_category != cf
-        {
-            continue;
+
+        for file in &current_node.direct_files {
+            if !query.is_empty() && !file.name.to_ascii_lowercase().contains(query) {
+                continue;
+            }
+            if let Some(cf) = cat_filter
+                && file.category != cf
+            {
+                continue;
+            }
+            rows.push(RowItem {
+                name: file.name.clone(),
+                path: file.path.clone(),
+                logical_size: file.logical_size,
+                allocated_size: file.allocated_size.unwrap_or(file.logical_size),
+                file_count: 1,
+                dir_count: 0,
+                modified_at: file.modified_at,
+                historical_delta: None,
+                category: file.category,
+                is_dir: false,
+            });
         }
-        rows.push(RowItem {
-            name: child.name.clone(),
-            path: child.path.clone(),
-            logical_size: child.logical_size,
-            allocated_size: child.allocated_size,
-            file_count: child.file_count,
-            dir_count: child.dir_count,
-            modified_at: child.modified_at,
-            historical_delta: child.historical_delta,
-            category: child.dominant_category,
-            is_dir: true,
-        });
+
+        match cache_key.sort {
+            ExplorerSort::SizeDesc => rows.sort_by_key(|b| std::cmp::Reverse(b.logical_size)),
+            ExplorerSort::NameAsc => rows.sort_by(|a, b| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            }),
+            ExplorerSort::FilesDesc => rows.sort_by_key(|b| std::cmp::Reverse(b.file_count)),
+            ExplorerSort::ModifiedDesc => rows.sort_by_key(|b| std::cmp::Reverse(b.modified_at)),
+        }
+
+        state.cached_explorer_rows = rows;
+        state.explorer_cache_key = Some(cache_key);
     }
 
-    for file in &current_node.direct_files {
-        if !query.is_empty() && !file.name.to_ascii_lowercase().contains(&query) {
-            continue;
-        }
-        if let Some(cf) = cat_filter
-            && file.category != cf
-        {
-            continue;
-        }
-        rows.push(RowItem {
-            name: file.name.clone(),
-            path: file.path.clone(),
-            logical_size: file.logical_size,
-            allocated_size: file.allocated_size.unwrap_or(file.logical_size),
-            file_count: 1,
-            dir_count: 0,
-            modified_at: file.modified_at,
-            historical_delta: None,
-            category: file.category,
-            is_dir: false,
-        });
-    }
-
-    match state.explorer_sort {
-        ExplorerSort::SizeDesc => rows.sort_by_key(|b| std::cmp::Reverse(b.logical_size)),
-        ExplorerSort::NameAsc => rows.sort_by(|a, b| {
-            a.name
-                .to_ascii_lowercase()
-                .cmp(&b.name.to_ascii_lowercase())
-        }),
-        ExplorerSort::FilesDesc => rows.sort_by_key(|b| std::cmp::Reverse(b.file_count)),
-        ExplorerSort::ModifiedDesc => rows.sort_by_key(|b| std::cmp::Reverse(b.modified_at)),
-    }
-
+    let rows = std::mem::take(&mut state.cached_explorer_rows);
     match state.explorer_mode {
         ExplorerMode::TreeView => render_tree_view(ui, state, &rows, parent_size, actions),
         ExplorerMode::Treemap => render_treemap(ui, state, &rows, parent_size),
     }
+    state.cached_explorer_rows = rows;
 }
 
 fn render_tree_view(

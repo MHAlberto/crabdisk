@@ -23,7 +23,7 @@ chmod 755 "$pkg"
 install -Dm755 target/release/crabspace "$pkg/usr/bin/crabspace"
 install -Dm644 assets/crabspace-logo.png "$pkg/usr/share/icons/hicolor/256x256/apps/crabspace.png"
 mkdir -p "$pkg/DEBIAN" "$pkg/usr/share/doc/crabspace" "$pkg/usr/share/applications"
-cp README.md LICENSE "$pkg/usr/share/doc/crabspace/"
+cp README.md LICENSE assets/fonts/*.txt "$pkg/usr/share/doc/crabspace/"
 
 cat > "$pkg/usr/share/applications/crabspace.desktop" <<'ENTRY'
 [Desktop Entry]

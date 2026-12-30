@@ -32,7 +32,7 @@ cargo build --release --bin crabspace --target "$other_target"
 lipo -create "$native_bin" "target/${other_target}/release/crabspace" -output "$app/Contents/MacOS/crabspace"
 lipo "$app/Contents/MacOS/crabspace" -verify_arch arm64 x86_64
 chmod +x "$app/Contents/MacOS/crabspace"
-cp README.md LICENSE "$res/"
+cp README.md LICENSE assets/fonts/*.txt "$res/"
 
 # Generate native macOS .icns from assets/crabspace-logo.png
 for n in 16 32 128 256 512; do

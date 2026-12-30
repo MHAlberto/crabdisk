@@ -13,4 +13,3 @@ craft-core.workspace = true
 chrono.workspace = true
 crossbeam-channel.workspace = true
 trash.workspace = true
-tracing.workspace = true
